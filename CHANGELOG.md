@@ -3,6 +3,12 @@
 What changed in WittyCD, newest first. What changed before it had a repository of its own is in the
 [WittyMediaServer changelog](https://github.com/wittywilla/WittyMediaServer/blob/master/CHANGELOG.md).
 
+## Unreleased (0.9 line)
+
+- **A CD opened straight from its address goes in** (#24): if the app's player wasn't ready yet, the disc never went in and the deck said LOADING for good. The deck now puts it in again until the player has it. When the app never loads the player (seen in TV mode), that needs the server's fix, WittyMediaServer#885.
+- **Channel up and down change tracks** on a TV remote (#24).
+- **In TV mode the deck's tooltips don't name keyboard keys** (#24).
+
 ## 0.3.4
 
 - **Updated dependencies:** esbuild from 0.27.7 to 0.28.2.
