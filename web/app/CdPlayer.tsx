@@ -113,6 +113,10 @@ function useVisible() {
   return visible
 }
 
+// A button's tooltip names its computer key, except in TV mode (the server marks it on <html>),
+// where there is a remote and no keyboard (the server's docs/TV-MODE.md).
+const keyHint = (label: string, key: string) => (document.documentElement.classList.contains('tv-mode') ? label : `${label} (${key})`)
+
 export default function CdPlayer() {
   const { id } = useParams()
   const discId = Number(id)
@@ -143,9 +147,25 @@ export default function CdPlayer() {
   const startTrack = params.get('track') ? Number(params.get('track')) : undefined
 
   const begin = (d: CdDisc) => {
+    pending.current = { disc: d, tries: 0 }
     actions.insert(d, { play: autoPlay || startTrack != null, track: startTrack })
     setPhase('ready')
   }
+  // The app loads the player engine once the page is idle, and drops a call made before it is
+  // there (WittyMediaServer#885): opened straight from an address, the disc went nowhere and
+  // the deck said LOADING for good. Until the engine has the disc, insert it again, a few times.
+  const pending = useRef<{ disc: CdDisc; tries: number } | null>(null)
+  useEffect(() => {
+    if (mine) { pending.current = null; return }
+    if (phase !== 'ready' || !pending.current) return
+    const t = setInterval(() => {
+      const p = pending.current
+      if (!p || p.tries++ >= 40) { clearInterval(t); return }
+      actions.insert(p.disc, { play: autoPlay || startTrack != null, track: startTrack })
+    }, 250)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, !!mine])
   useEffect(() => {
     let live = true
     setErr('')
@@ -196,7 +216,7 @@ export default function CdPlayer() {
       const act: Record<string, () => void> = {
         ' ': toggle, k: toggle, MediaPlayPause: toggle,
         j: () => actions.nudge(-10), l: () => actions.nudge(10), MediaRewind: () => actions.nudge(-10), MediaFastForward: () => actions.nudge(10),
-        n: actions.next, p: actions.prev, PageDown: actions.next, PageUp: actions.prev, MediaTrackNext: actions.next, MediaTrackPrevious: actions.prev,
+        n: actions.next, p: actions.prev, PageDown: actions.next, PageUp: actions.prev, MediaTrackNext: actions.next, MediaTrackPrevious: actions.prev, ChannelDown: actions.next, ChannelUp: actions.prev,
         s: actions.stop, MediaStop: actions.stop, e: eject,
         r: () => actions.setRepeat(mine.repeat === 'off' ? 'all' : mine.repeat === 'all' ? 'one' : 'off'),
         h: () => actions.setShuffle(!mine.shuffle),
@@ -304,26 +324,26 @@ export default function CdPlayer() {
           ) : <div className="cdp-seek-empty" />}
           <div className="cdw-controls">
             <div className="cdw-side-keys" role="group" aria-label="Disc">
-              <button className="cdp-key small" onClick={eject} aria-label="Eject" title="Eject (E)" aria-keyshortcuts="e"><IconEject /></button>
-              <button className="cdp-key small" onClick={actions.stop} disabled={!mine || mine.stopped} aria-label="Stop" title="Stop: back to the start of the disc (S)" aria-keyshortcuts="s"><IconStop /></button>
+              <button className="cdp-key small" onClick={eject} aria-label="Eject" title={keyHint('Eject', 'E')} aria-keyshortcuts="e"><IconEject /></button>
+              <button className="cdp-key small" onClick={actions.stop} disabled={!mine || mine.stopped} aria-label="Stop" title={keyHint('Stop: back to the start of the disc', 'S')} aria-keyshortcuts="s"><IconStop /></button>
             </div>
             <div className="cdp-keys" role="group" aria-label="Transport">
-              <button className="cdp-key" onClick={actions.prev} disabled={!mine} aria-label="Previous track" title="Previous track (P)" aria-keyshortcuts="p"><IconPrev /></button>
-              <button className="cdp-key" onClick={() => actions.nudge(-10)} disabled={!mine} aria-label="Back 10 seconds" title="Back 10 seconds (J)" aria-keyshortcuts="j"><IconRew /></button>
-              <button ref={playKey} className="cdp-key play" onClick={toggle} disabled={!mine} aria-label={playing && mine ? 'Pause' : 'Play'} title="Play or pause (Space)" aria-keyshortcuts="Space">{playing && mine ? <IconPause /> : <IconPlay />}</button>
-              <button className="cdp-key" onClick={() => actions.nudge(10)} disabled={!mine} aria-label="Forward 10 seconds" title="Forward 10 seconds (L)" aria-keyshortcuts="l"><IconFf /></button>
-              <button className="cdp-key" onClick={actions.next} disabled={!mine} aria-label="Next track" title="Next track (N)" aria-keyshortcuts="n"><IconNext /></button>
+              <button className="cdp-key" onClick={actions.prev} disabled={!mine} aria-label="Previous track" title={keyHint('Previous track', 'P')} aria-keyshortcuts="p"><IconPrev /></button>
+              <button className="cdp-key" onClick={() => actions.nudge(-10)} disabled={!mine} aria-label="Back 10 seconds" title={keyHint('Back 10 seconds', 'J')} aria-keyshortcuts="j"><IconRew /></button>
+              <button ref={playKey} className="cdp-key play" onClick={toggle} disabled={!mine} aria-label={playing && mine ? 'Pause' : 'Play'} title={keyHint('Play or pause', 'Space')} aria-keyshortcuts="Space">{playing && mine ? <IconPause /> : <IconPlay />}</button>
+              <button className="cdp-key" onClick={() => actions.nudge(10)} disabled={!mine} aria-label="Forward 10 seconds" title={keyHint('Forward 10 seconds', 'L')} aria-keyshortcuts="l"><IconFf /></button>
+              <button className="cdp-key" onClick={actions.next} disabled={!mine} aria-label="Next track" title={keyHint('Next track', 'N')} aria-keyshortcuts="n"><IconNext /></button>
             </div>
             <div className="cdp-modes" role="group" aria-label="Play order and picture">
-              <button className={'cdp-mode' + (mine?.repeat !== 'off' && mine ? ' on' : '')} disabled={!mine} aria-label={`Repeat: ${mine?.repeat === 'one' ? 'this track' : mine?.repeat === 'all' ? 'the whole disc' : 'off'}`} title="Repeat (R)"
+              <button className={'cdp-mode' + (mine?.repeat !== 'off' && mine ? ' on' : '')} disabled={!mine} aria-label={`Repeat: ${mine?.repeat === 'one' ? 'this track' : mine?.repeat === 'all' ? 'the whole disc' : 'off'}`} title={keyHint('Repeat', 'R')}
                 onClick={() => mine && actions.setRepeat(({ off: 'all', all: 'one', one: 'off' } as Record<CdRepeat, CdRepeat>)[mine.repeat])}>Repeat{mine?.repeat === 'one' ? ' 1' : mine?.repeat === 'all' ? ' all' : ''}</button>
-              <button className={'cdp-mode' + (mine?.shuffle ? ' on' : '')} disabled={!mine} aria-pressed={!!mine?.shuffle} title="Shuffle (H)" onClick={() => mine && actions.setShuffle(!mine.shuffle)}>Shuffle</button>
+              <button className={'cdp-mode' + (mine?.shuffle ? ' on' : '')} disabled={!mine} aria-pressed={!!mine?.shuffle} title={keyHint('Shuffle', 'H')} onClick={() => mine && actions.setShuffle(!mine.shuffle)}>Shuffle</button>
               <button className={'cdp-mode' + (editing || mine?.program ? ' on' : '')} disabled={!mine} aria-pressed={editing} title="Choose your own order" onClick={() => setEditing(!editing)}>Program</button>
               {mine?.track && mine.track.indexes.length > 0 && <>
                 <button className="cdp-mode" onClick={() => actions.nextIndex(-1)} aria-label="Previous index">Index −</button>
                 <button className="cdp-mode" onClick={() => actions.nextIndex(1)} aria-label="Next index">Index +</button>
               </>}
-              {vizAvailable && <button className={'cdp-mode' + (vizOn ? ' on' : '')} aria-pressed={vizOn} title="Visualizer (V)" onClick={toggleViz}>Visualizer</button>}
+              {vizAvailable && <button className={'cdp-mode' + (vizOn ? ' on' : '')} aria-pressed={vizOn} title={keyHint('Visualizer', 'V')} onClick={toggleViz}>Visualizer</button>}
               {disc.hasGraphics && <button className={'cdp-mode' + (showGraphics ? ' on' : '')} aria-pressed={showGraphics} onClick={() => setShowGraphics(!showGraphics)}>Pictures</button>}
             </div>
           </div>
