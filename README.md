@@ -37,7 +37,7 @@ WittyCD is a module of WittyMediaServer: a helper program the server starts to r
 
 ## How to get it
 
-An admin adds it from the module store inside WittyMediaServer: **Settings → Modules → Browse the store → Add** beside WittyCD. This version is built for module API 6 and fits WittyMediaServer 0.9.0-alpha through 0.9.x (`minServer` and `maxServer` in [module.json](module.json)). A server takes modules made for its own series only, so older servers can't use it.
+An admin adds it from the module store inside WittyMediaServer: **Settings → Module store → Browse → Install** on WittyCD. This version is built for module API 6 and fits WittyMediaServer 0.9.0-alpha through 0.9.x (`minServer` and `maxServer` in [module.json](module.json)). A server takes modules made for its own series only, so servers 0.8.x keep the 0.3.x line.
 
 ## What it needs
 
@@ -66,7 +66,7 @@ You need Go 1.26 or newer. To build against the repositories checked out beside 
 What CI runs:
 
 ```bash
-go run github.com/wittywilla/wittymodule/cmd/wittymodule@v0.5.4 check .
+go run github.com/wittywilla/wittymodule/cmd/wittymodule@v0.6.0 check .
 ```
 
 ```bash
@@ -99,7 +99,7 @@ go run ./cmd/wittycd check "Album.cue"
 
 To use it as a library, `wittycd.Open` gives a `Disc`. `NewStream`, `TrackStream` and `RangeStream` give a stream readable at any offset by any number of readers, with `WriteFLAC` and `WAV`. `TOC` gives `MusicBrainzID`, `LookupString` and `CDDBID`. The `lookup` package asks MusicBrainz and the Cover Art Archive, and has an `Attribution` to show wherever the data is used.
 
-**Working on a Mac?** Start with WittyMediaServer's [MAC-START-HERE.md](https://github.com/wittywilla/WittyMediaServer/blob/v0.8.1-alpha/MAC-START-HERE.md): what to install, what to clone, and every Mac task in order: this module's is item 7.1 (wittywilla/WittyMediaServer#571).
+**Working on a Mac?** Start with WittyMediaServer's [MAC-START-HERE.md](https://github.com/wittywilla/WittyMediaServer/blob/v0.9.0-alpha/MAC-START-HERE.md): what to install, what to clone, and every Mac task in order: this module's is item 7.1 (wittywilla/WittyMediaServer#571).
 
 ## Licence
 
