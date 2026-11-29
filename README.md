@@ -37,7 +37,7 @@ WittyCD is a module of WittyMediaServer: a helper program the server starts to r
 
 ## How to get it
 
-An admin adds it from the module store inside WittyMediaServer: **Settings → Modules → Browse the store → Add** beside WittyCD. This version is built for module API 5 and fits WittyMediaServer 0.8.0-alpha through 0.8.x (`minServer` and `maxServer` in [module.json](module.json)). A server takes module API 5 only, so nothing older works.
+An admin adds it from the module store inside WittyMediaServer: **Settings → Modules → Browse the store → Add** beside WittyCD. This version is built for module API 6 and fits WittyMediaServer 0.9.0-alpha through 0.9.x (`minServer` and `maxServer` in [module.json](module.json)). A server takes modules made for its own series only, so older servers can't use it.
 
 ## What it needs
 
@@ -105,12 +105,13 @@ To use it as a library, `wittycd.Open` gives a `Disc`. `NewStream`, `TrackStream
 
 GNU Affero General Public License v3.0 (or later): see [LICENSE](LICENSE) and [NOTICE](NOTICE). If you redistribute it or build on it, please keep the NOTICE attribution. It contains no code from GPL libraries. Disc IDs follow the method published by [MusicBrainz](https://musicbrainz.org/doc/Disc_ID_Calculation), which isn't connected with this project. Each release archive carries a `THIRD-PARTY-NOTICES.txt` for what its programs link.
 
+
 <!-- module-kit -->
 ## Releasing
 
 A version tag builds a program for every platform, signs the checksum list, and publishes a release that servers can install.
 
-Versions move in small steps as work lands. `go run github.com/wittywilla/wittymodule/cmd/wittymodule@v0.5.4 bump .` raises it
+Versions move in small steps as work lands. `go run github.com/wittywilla/wittymodule/cmd/wittymodule@v0.6.0 bump .` raises it
 everywhere it is written (add `-part minor` for a bigger step). A bump isn't a release: nothing is
 tagged or published until you tag it. CI fails when code changed since the last tag and the version
 didn't, because tags never move.

@@ -3,7 +3,13 @@
 What changed in WittyCD, newest first. What changed before it had a repository of its own is in the
 [WittyMediaServer changelog](https://github.com/wittywilla/WittyMediaServer/blob/master/CHANGELOG.md).
 
-## Unreleased (0.9 line)
+## 0.4.0
+
+### What's new
+
+- **Made for WittyMediaServer 0.9.** Module API 6, built with WittyModule 0.6.0, for servers 0.9.0-alpha to 0.9.x. Servers 0.8.x keep the 0.3.x line.
+
+### Changed and fixed
 
 - **A CD opened straight from its address goes in** (#24): if the app's player wasn't ready yet, the disc never went in and the deck said LOADING for good. The deck now puts it in again until the player has it. When the app never loads the player (seen in TV mode), that needs the server's fix, WittyMediaServer#885.
 - **Channel up and down change tracks** on a TV remote (#24).

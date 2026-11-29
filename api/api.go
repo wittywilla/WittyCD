@@ -97,7 +97,7 @@ func writeHostError(w http.ResponseWriter, err error) {
 		writeError(w, he.Status, he.Message)
 		return
 	}
-	if errors.Is(err, host.ErrNotOffered) || errors.Is(err, host.ErrNoHost) {
+	if errors.Is(err, host.ErrNotOffered) {
 		writeError(w, 501, "This server can't find out which album a disc is for WittyCD: it needs a newer server.")
 		return
 	}
