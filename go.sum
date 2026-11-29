@@ -1,2 +1,4 @@
 github.com/wittywilla/wittymodule v0.5.4 h1:6twJRfowxf8wGZBotJSk8Em2jj5ktUVxlN99aNcPsyI=
 github.com/wittywilla/wittymodule v0.5.4/go.mod h1:s4SONzwSeE/5v+HbhiO4H2CaIOxZpjS187rwwQY0kj8=
+github.com/wittywilla/wittymodule v0.5.7-0.20261129030002-52e12aeef65a h1:h5lAGWpNsl9Ljb7zrUkJhLk2u/1TnIRI4RHgMwdg+24=
+github.com/wittywilla/wittymodule v0.5.7-0.20261129030002-52e12aeef65a/go.mod h1:s4SONzwSeE/5v+HbhiO4H2CaIOxZpjS187rwwQY0kj8=
