@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 WittyWilla and contributors
 
-// Package api is WittyCD's own HTTP API and SDUI source (module API 5): finding which album an
+// Package api is WittyCD's own HTTP API and SDUI source (module API 6): finding which album an
 // audio CD is. WittyMediaServer passes an administrator's request for /api/modules/wittycd/...
 // here once it has checked who is asking and that they may see the disc (integration.json).
 //

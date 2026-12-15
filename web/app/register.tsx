@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 WittyWilla and contributors
 //
-// WittyCD's screens in WittyMediaServer's web app (module API 5; integration.json says what it
+// WittyCD's screens in WittyMediaServer's web app (module API 6; integration.json says what it
 // claims). The app calls register(host) once: the CD player (/cd/:id, opened for a disc of the
 // "cd" kind), and the engine the app's audio player runs a disc with (its audio-engine slot), so
 // the music carries on with the bar along the bottom when someone leaves the player's page. Every

@@ -33,7 +33,7 @@ func Commands() []core.CommandSpec {
 	}
 }
 
-// UI is WittyCD's part of every app (module API 5, WittyMediaServer docs/SDUI-MODULES.md),
+// UI is WittyCD's part of every app (module API 6, WittyMediaServer docs/SDUI-MODULES.md),
 // written to sdui.json beside module.json. An audio CD's page and its tracks are the server's
 // music pages, and the player is the app's own screen (the web part's, in a browser); what is
 // here is the theme scope and the page that finds which album a disc is, which its service

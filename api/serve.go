@@ -26,7 +26,7 @@ import (
 //
 //   - a helper with one open image, as it always was (Helper), started for each disc played,
 //     and never given a network;
-//   - WittyCD's service (module API 5): the server's first call is then service.MethodStart,
+//   - WittyCD's service (module API 6): the server's first call is then service.MethodStart,
 //     with where its host API is. It listens on this machine only, with a secret of its own,
 //     for the routes the server passes on, and answers the SDUI and lifecycle calls.
 //
