@@ -5,3 +5,5 @@
 #![allow(clippy::all)]
 
 pub(crate) mod util;
+mod chd;
+mod fuzz_chd;
