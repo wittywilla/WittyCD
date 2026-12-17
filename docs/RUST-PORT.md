@@ -210,3 +210,11 @@ frame can't reach. Once the SDK's player `stream` and `witty.media` land (CD-051
 app's own player, and with it come the app's visualizer (the V key and button, when the app has one) and its
 play-on button. Until then the rows stay `partial` with that note. Decided 2026-12-17 with the disc
 modules' coordinator, for the owner's rule that nothing goes missing.
+
+## Decision: TLS from pure Rust
+
+The album lookups' HTTPS client (`ureq`) uses rustls with the pure-Rust `rustls-rustcrypto` provider, not
+rustls's default `aws-lc-rs`. Why: `aws-lc-sys` needs a C compiler for each target, and Linux CI's musl
+release build had none (`x86_64-linux-musl-gcc`). The module now builds no C code at all, so it
+cross-builds for every system. The SDK has no HTTP client to share. If the host ever offers a fetch
+capability, the lookups should move to it.

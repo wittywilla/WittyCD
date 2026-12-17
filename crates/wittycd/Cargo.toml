@@ -16,7 +16,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 tokio-stream = { version = "0.1", default-features = false }
-ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "json"] }
+# Pure-Rust TLS: no C toolchain, so the module cross-builds for every system (musl included).
+rustls-rustcrypto = "0.0.2-alpha"
 witty = { git = "https://github.com/wittywilla/WittyModule", branch = "sdk/witty-0.10" }
 witty-cd = { path = "../witty-cd" }
 

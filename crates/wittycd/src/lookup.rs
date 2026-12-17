@@ -337,6 +337,13 @@ impl Client {
             .user_agent(self.user_agent.clone().unwrap_or_else(user_agent))
             // A stand-in on this computer is asked directly, never through the proxy.
             .proxy(if self.base.is_some() || self.cover_base.is_some() { None } else { ureq::Proxy::try_from_env() })
+            // TLS from pure Rust, so the module needs no C compiler on any system.
+            .tls_config(
+                ureq::tls::TlsConfig::builder()
+                    .provider(ureq::tls::TlsProvider::Rustls)
+                    .unversioned_rustls_crypto_provider(std::sync::Arc::new(rustls_rustcrypto::provider()))
+                    .build(),
+            )
             .build()
             .into()
     }
