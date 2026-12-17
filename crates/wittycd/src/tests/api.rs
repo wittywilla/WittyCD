@@ -58,6 +58,7 @@ async fn routes() {
     let m = do_matches(&s, &st, DISC).await.unwrap();
     assert_eq!(m["matches"][0]["releaseId"], REL, "{m}");
     assert_eq!(m["itemId"], DISC);
+    assert_eq!(m["sameAlbum"], true, "one exact match is one album");
     assert!(m["attribution"].as_str().unwrap().contains("MusicBrainz"));
 
     let v = do_identify(&s, &st, DISC, json!({"releaseId": REL}).to_string().as_bytes()).await.unwrap();
