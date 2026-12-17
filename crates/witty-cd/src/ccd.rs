@@ -12,6 +12,8 @@
 //! A scrambled data track makes no difference here, as data is never read, and nothing is ever
 //! unscrambled. The `.sub` file isn't needed for anything played.
 
+#![allow(clippy::manual_range_contains, clippy::collapsible_match, clippy::too_many_arguments)]
+
 use crate::{
     Disc, Extent, FRAMES_PER_SECOND, Index, LEAD_IN, MAX_INDEXES, MAX_SECTORS, MAX_TRACKS, Result, SECTOR_BYTES, SESSION_GAP, Track,
     cdtext::{crc_ccitt, printable, sheet_text},

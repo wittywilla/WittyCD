@@ -9,6 +9,8 @@
 //! a piece with no length runs to the end of its file. Tracks therefore start at sector 0 with no
 //! 2-second lead-in of their own.
 
+#![allow(clippy::manual_range_contains, clippy::collapsible_match, clippy::too_many_arguments)]
+
 use crate::{
     Disc, Extent, Index, MAX_INDEXES, MAX_SECTORS, MAX_TRACKS, Result, SAMPLE_BYTES, SECTOR_BYTES, SECTOR_SAMPLES, Text, Track,
     cdtext::{printable, sheet_text},

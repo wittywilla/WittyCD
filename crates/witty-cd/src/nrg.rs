@@ -11,6 +11,8 @@
 //! Offsets all come from the file, so each is held against the size of the part of the file that
 //! holds sectors before it is used.
 
+#![allow(clippy::manual_range_contains, clippy::collapsible_match, clippy::too_many_arguments)]
+
 use crate::{
     Disc, Extent, FRAMES_PER_SECOND, Index, LEAD_IN, MAX_INDEXES, MAX_SECTORS, MAX_SHEET, MAX_TRACKS, Result, SECTOR_BYTES, Track,
     cdtext::printable,
