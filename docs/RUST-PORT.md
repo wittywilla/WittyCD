@@ -166,6 +166,27 @@ New in this port:
 Also: `npm test` runs 22 node tests of the view (`tests/*.test.mjs`, `scripts/test-web.mjs`); `scripts/browser.mjs`
 drives it in a headless browser with a made-up host (muted).
 
+## Resume here
+
+*As of 2026-12-17.*
+
+**In flight:** nothing is uncommitted. Branch `rust-0.10` is pushed, and the module is built on the SDK at `bc41817`.
+
+**Open PRs:**
+
+- wittywilla/WittyCD#44 (`rust-0.10` into `testing`)
+- wittywilla/WittyMediaServer#1132 (`parity/wittycd-transcode` into `rust-server-0.10`): marks CD-034, CD-035 and BIM-238 done.
+- wittywilla/WittyMediaServer#1115 (the other parity rows) is merged.
+
+**Next:**
+
+1. Check that CI is green on #44 and #1132.
+2. When the SDK ships `witty.media` and `extends.players[].stream`:
+   - Pin to the new commit.
+   - Add `"stream": "cdStream"` to `extends.players[0]` in `witty.json`.
+   - Take the stream and cover addresses from `witty.media` in `src/host.ts`.
+3. Then finish CD-051, which brings back CD-045 and CD-049. Flip all three in `docs/port-notes/module.md` and in a WittyMediaServer parity PR.
+
 ## Waiting on the SDK
 
 The module is built on the SDK at `bc41817` (`sdk/witty-0.10`, the one SDK branch): `witty` in `Cargo.toml` and
