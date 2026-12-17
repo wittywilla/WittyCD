@@ -3,6 +3,25 @@
 What changed in WittyCD, newest first. What changed before it had a repository of its own is in the
 [WittyMediaServer changelog](https://github.com/wittywilla/WittyMediaServer/blob/master/CHANGELOG.md).
 
+## 0.5.0
+
+### What's new
+
+- **Written in Rust, for WittyMediaServer 0.10.** Module API 7. The engine (`witty-cd`) and the module are Rust, the CD player is a view, and one program is the module and the command-line tool. No Go is left.
+- **Looking up an album happens in the module**, through the server's egress proxy. The engine has no network code, and a test says so.
+
+### Changed and fixed
+
+- The player is a view with a plain page for apps that draw no views. It no longer has the visualizer, which was the app's own plugin.
+- Streams: WAV and plain samples answer byte ranges; FLAC starts from any sample.
+- At most four discs stay open, each let go of after five idle minutes; images are read in blocks of 256 KiB through a bounded cache.
+- The matches route says when every match is one album (`sameAlbum`).
+
+### Developer notes
+
+- Tests: the Go tests are Rust tests (see docs/RUST-PORT.md); `cargo test --workspace` and `npm test`.
+- CI is the SDK's module-ci workflow.
+
 ## 0.4.0
 
 ### What's new
