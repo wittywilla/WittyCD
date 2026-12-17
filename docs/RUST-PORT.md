@@ -2,7 +2,7 @@
 
 What changed in the port from Go, which old test became which new test, and what is waiting on the SDK.
 The parity rows (CD-001 to CD-059, BIM-234 to BIM-244), one line each, are in
-[PORT-NOTES-MODULE.md](../PORT-NOTES-MODULE.md).
+[docs/port-notes/LMODULE.md](../docs/port-notes/LMODULE.md).
 
 ## What it is now
 
