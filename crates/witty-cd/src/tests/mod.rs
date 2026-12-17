@@ -13,3 +13,7 @@ mod wittycd;
 mod flacdec;
 mod chd;
 mod fuzz_chd;
+mod ccd;
+mod fuzz_formats;
+mod nrg;
+mod tocfile;
