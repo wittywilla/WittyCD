@@ -202,3 +202,11 @@ JSON and says so in a `// SDK:` comment; nothing in `witty.json` had to be remov
   sheet's folder.
 - The module has no local listener on any system: the host starts it and talks to it. The data folder for converted
   FLAC comes from `witty::data()`.
+
+## Decision: the visualizer and "Play on another device" (CD-045, CD-049)
+
+Neither is dropped: the owner wants no feature missing. Both are the app's own player's, which a view's
+frame can't reach. Once the SDK's player `stream` and `witty.media` land (CD-051), a CD plays through the
+app's own player, and with it come the app's visualizer (the V key and button, when the app has one) and its
+play-on button. Until then the rows stay `partial` with that note. Decided 2026-12-17 with the disc
+modules' coordinator, for the owner's rule that nothing goes missing.
