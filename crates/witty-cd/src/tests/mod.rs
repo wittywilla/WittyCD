@@ -11,3 +11,5 @@ mod foreign;
 mod fuzz;
 mod wittycd;
 mod flacdec;
+mod chd;
+mod fuzz_chd;
