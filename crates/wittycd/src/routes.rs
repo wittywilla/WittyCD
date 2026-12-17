@@ -578,29 +578,29 @@ pub struct CompressedBody {
 /// The host's request for a compressed stream of a program: HLS with AAC, made from this
 /// module's own stream route as WAV.
 pub fn compressed_request(id: &str, b: &CompressedBody) -> Value {
-    let mut query = serde_json::Map::new();
-    query.insert("format".into(), json!("wav"));
+    use witty::host::{RouteSource, TranscodeRequest, TranscodeRequestProfile};
+    let mut query = std::collections::BTreeMap::new();
+    query.insert("format".to_string(), "wav".to_string());
     if let Some(t) = &b.tracks {
-        query.insert("tracks".into(), json!(t.iter().map(i64::to_string).collect::<Vec<_>>().join(",")));
+        query.insert("tracks".into(), t.iter().map(i64::to_string).collect::<Vec<_>>().join(","));
     }
     if let Some(l) = b.loops {
-        query.insert("loops".into(), json!(l.to_string()));
+        query.insert("loops".into(), l.to_string());
     }
     if let Some(d) = &b.deemphasis {
-        query.insert("deemphasis".into(), json!(d));
+        query.insert("deemphasis".into(), d.to_string());
     }
-    let mut r = json!({
-        "route": {"operationId": "cdStream", "path": {"id": id}, "query": query},
-        "profile": "audio-hls",
-    });
-    if let Some(s) = b.start.filter(|s| *s > 0) {
-        r["start"] = json!(s as f64 / SAMPLE_RATE as f64);
-    }
-    r
+    let r = TranscodeRequest {
+        route: Some(RouteSource { operation_id: "cdStream".into(), path: [("id".to_string(), id.to_string())].into(), query }),
+        profile: TranscodeRequestProfile::AudioHls,
+        start: b.start.filter(|s| *s > 0).map(|s| s as f64 / SAMPLE_RATE as f64),
+        ..Default::default()
+    };
+    serde_json::to_value(r).unwrap_or(Value::Null)
 }
 
 /// POST /cds/{id}/compressed: an HLS address of the program as AAC, which the host makes from
-/// the stream route. SDK: `route` comes with sdk/host-tv.
+/// the stream route (the Host API's `transcode` with `route`).
 pub async fn do_compressed<S: Server>(s: &S, id: &str, b: &CompressedBody) -> Result<Value, Problem> {
     let it = cd_item(s, id).await?;
     let a = s.transcode(compressed_request(&it.id, b)).await?;

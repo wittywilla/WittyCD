@@ -53,7 +53,7 @@ impl Server for CxServer<'_> {
     }
 
     async fn item(&self, id: &str) -> Result<Item, Problem> {
-        self.0.host().get_item(id).await
+        self.0.host().get_item(id, &Default::default()).await
     }
 
     async fn update_item(&self, id: &str, patch: ItemPatch) -> Result<Item, Problem> {
@@ -94,12 +94,9 @@ impl Server for CxServer<'_> {
     }
 }
 
-/// The Host API's `transcode` with the request as JSON, so that the inputs and outputs the SDK's
-/// typed request doesn't have yet can be sent.
-///
-/// SDK: `TranscodeRequest` of `sdk/witty-0.10` has only `item`, `input`, `profile` and `start`.
-/// `route`, `file` and `output` come with the SDK branch `sdk/host-tv` (WittyModule-hosttv's
-/// schemas/7/host-api.json); until a host has them it refuses them with WM3002.
+/// The Host API's `transcode`. Requests are built as the SDK's typed [`TranscodeRequest`]
+/// (`witty::host`), so their shape is checked when the module is built, and sent as JSON so the answer
+/// can be passed on as the host gave it.
 pub async fn transcode(host: &HostClient, request: Value) -> Result<Value, Problem> {
     host.0.call(&witty::host::TRANSCODE, &[]).json(Some(&request)).await
 }
@@ -121,7 +118,7 @@ impl ReadFile for HostReader {
         let range = format!("bytes={off}-{}", off + len - 1);
         h.insert(header::RANGE, range.parse().map_err(io::Error::other)?);
         self.rt.block_on(async {
-            let r = self.host.read_item_file(&self.item, index, h).await.map_err(|p| {
+            let r = self.host.read_item_file(&self.item, index, &Default::default(), h).await.map_err(|p| {
                 let kind = match p.status {
                     404 => io::ErrorKind::NotFound,
                     401 | 403 => io::ErrorKind::PermissionDenied,
@@ -181,11 +178,7 @@ impl Foreign for HostForeign {
             return Ok(out);
         }
         let _ = std::fs::create_dir_all(out.parent().unwrap_or(Path::new(".")));
-        // SDK: file and output come with sdk/host-tv (see transcode above).
-        let req = json!({
-            "item": self.item, "file": index, "profile": "audio-file",
-            "output": {"format": "flac", "sampleRate": 44100, "bits": 16, "channels": 2, "to": format!("data:{rel}")},
-        });
+        let req = serde_json::to_value(foreign_request(&self.item, index, &rel)).map_err(|e| e.to_string())?;
         self.rt.block_on(transcode(&self.host, req)).map_err(|p| p.to_string())?;
         // The host writes the file; it is done when its size stops changing.
         let until = Instant::now() + Duration::from_secs(15 * 60);
@@ -199,5 +192,24 @@ impl Foreign for HostForeign {
             std::thread::sleep(Duration::from_millis(500));
         }
         Err("making FLAC of this sound file took too long".into())
+    }
+}
+
+/// The request that makes FLAC of CD audio (44.1 kHz, 16-bit stereo) from one of an item's files,
+/// into the module's data folder at `rel`.
+pub fn foreign_request(item: &str, index: i64, rel: &str) -> witty::host::TranscodeRequest {
+    use witty::host::{TranscodeOutput, TranscodeOutputFormat, TranscodeRequest, TranscodeRequestProfile};
+    TranscodeRequest {
+        item: Some(item.into()),
+        file: Some(json!(index)),
+        profile: TranscodeRequestProfile::AudioFile,
+        output: Some(TranscodeOutput {
+            format: TranscodeOutputFormat::Flac,
+            sample_rate: Some(44100),
+            bits: Some(16),
+            channels: Some(2),
+            to: Some(format!("data:{rel}")),
+        }),
+        ..Default::default()
     }
 }

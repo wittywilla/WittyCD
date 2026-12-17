@@ -92,7 +92,13 @@ pub fn disc_item(id: &str, silent: bool) -> (Item, Arc<Mem>) {
         .files
         .iter()
         .enumerate()
-        .map(|(i, (n, b))| ItemFile { index: i as i64, name: n.clone(), size: b.len() as i64, mime: None })
+        .map(|(i, (n, b))| ItemFile {
+            index: i as i64,
+            name: n.rsplit('/').next().unwrap_or(n).to_string(),
+            path: n.clone(),
+            size: b.len() as i64,
+            mime: None,
+        })
         .collect();
     (Item { id: id.into(), library: "1".into(), kind: "cd".into(), title: "Test Pressing".into(), files, ..Item::default() }, mem)
 }

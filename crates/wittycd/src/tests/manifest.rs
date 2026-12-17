@@ -181,13 +181,9 @@ fn sdui_file_is_current() {
 fn sdui_matches_the_manifest() {
     let m = json("witty.json");
     let ui = json("screens.json");
-    assert!(
-        m["id"] == ui["module"] && ui["module"] == ui["theme"]["scope"],
-        "manifest {}, screens.json module {}, scope {}: all three must be the same",
-        m["id"],
-        ui["module"],
-        ui["theme"]["scope"]
-    );
+    // The theme is kept under the module's id, so screens.json's module must be the manifest's.
+    assert_eq!(m["id"], ui["module"], "screens.json's module must be the manifest's id");
+    assert!(ui["theme"].get("scope").is_none(), "the theme has no scope of its own any more");
     for part in ["sources", "commands"] {
         for x in ui[part].as_array().unwrap() {
             assert_eq!(x["module"], m["id"], "{x}");

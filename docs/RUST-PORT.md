@@ -168,26 +168,29 @@ drives it in a headless browser with a made-up host (muted).
 
 ## Waiting on the SDK
 
-The module is built on the SDK branch `sdk/witty-0.10` and passes `witty check --strict` and `witty test` with it.
-These are on `sdk/host-tv` (0806de6) or `sdk/sockets` and not yet on `sdk/witty-0.10`, so the code asks for them as
-JSON and says so in a `// SDK:` comment; nothing in `witty.json` had to be removed for the check.
+The module is built on the SDK at `bc41817` (`sdk/witty-0.10`, the one SDK branch): `witty` in `Cargo.toml` and
+both workflows are pinned there. With it, `witty check --strict` and `witty test` pass.
 
-- **transcode `route`, `file` and `output`** (`host.rs`, `routes.rs::compressed_request`): the compressed (AAC) stream
-  is `transcode` with `route {operationId: "cdStream", path, query}` and profile `audio-hls`; FLAC of a sheet's MP3 or
-  other sound file is `file: <index>` with `output {format: "flac", sampleRate: 44100, bits: 16, channels: 2, to: "data:<path>"}`
-  (needs the `data` capability, optional in `witty.json`). `TranscodeRequest` of `sdk/witty-0.10` has only `item`,
-  `input`, `profile` and `start`; until a host has the rest it refuses with WM3002 and the player stays on FLAC and WAV.
-  When merged: use the typed fields instead of `host::transcode`'s JSON.
-- **scan identify `files`** (`scan.rs::identify`): a sheet should claim the sound files it names (at most 64). Identify
-  cannot read the sheet, so the group joins a sheet and the image of its name, and per-track WAV files are scanned as
-  songs. When merged: answer `files` from the sheet's names.
-- **`readItemFile ?path=` and `ItemFile.path`** (`itemfs.rs`): a sheet's siblings are found by name from the item's
-  file list; with `path` they could be read by relative path. Not used yet.
-- **`witty.media` and `extends.players[].stream`** (`src/host.ts`): the player would take its stream and cover
-  addresses from the bridge's media call and play on in the app's own player through the player `stream`. Without
-  them the view hands the disc to the app's player (CD-049, CD-051). When accepted, add `"stream": ...` to
-  `extends.players[0]` in `witty.json`.
-- `Cargo.lock` pins `witty` at cb738b9; refresh with `cargo update -p witty` once `sdk/witty-0.10` has the above.
+Landed in bc41817 and used:
+
+- **transcode `route`, `file` and `output`**, built as the SDK's typed `TranscodeRequest`, so the build checks
+  their shape. The compressed (AAC) stream is `route {operationId: "cdStream"}` with profile `audio-hls`
+  (`routes.rs::compressed_request`). FLAC of a sheet's MP3 or other sound file is `file` with
+  `output {flac, 44100, 16, 2, to: "data:<path>"}` (`host.rs::foreign_request`). CD-034, CD-035 and BIM-238 are done.
+- **`ItemFile.path`**: the engine sees an item's files by their path relative to the item, so a sheet's audio
+  in a folder of its own is found (`discs.rs::files_of`).
+
+Not used, by choice:
+
+- **scan identify `files`**: a sheet could claim the sound files it names, but identify can't read the sheet,
+  so the group joins a sheet and the image of its name instead, and per-track WAV files are scanned as songs.
+
+Still waiting (not in bc41817):
+
+- **`witty.media` and `extends.players[].stream`** (`src/host.ts`): the player's stream address, and playing on
+  in the app's own player. Until then the view hands the disc to the app's player. CD-051, and with it CD-045
+  and CD-049, stay partial. When they land, add `"stream": "cdStream"` to `extends.players[0]` in `witty.json`
+  and take the stream address from `witty.media`.
 
 ## Windows handoff
 

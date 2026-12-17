@@ -91,7 +91,7 @@ fn module(st: Arc<State>) -> Module {
 
 /// scanDescribe: what the disc says about itself, read as the module.
 async fn describe(cx: &Cx, st: &Arc<State>, d: &Describe) -> Result<witty::module::Described, Problem> {
-    let it = cx.host_as_module().get_item(&d.item).await?;
+    let it = cx.host_as_module().get_item(&d.item, &Default::default()).await?;
     let s = CxServer(cx);
     let (reader, foreign, item, st2, data) = (s.reader(&it.id), s.foreign(&it.id), it.clone(), st.clone(), st.data.clone());
     let disc = tokio::task::spawn_blocking(move || st2.discs.open(&item, reader, foreign, data))

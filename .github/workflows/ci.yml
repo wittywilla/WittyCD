@@ -19,4 +19,4 @@ jobs:
   ci:
     permissions:
       contents: read
-    uses: wittywilla/WittyModule/.github/workflows/module-ci.yml@8e7d00dde67eabc7edd4a0ccd2aa888d5e5705b4 # sdk/witty-0.10: installs musl-gcc
+    uses: wittywilla/WittyModule/.github/workflows/module-ci.yml@bc4181796b5141e953938b94faf8ce1ddfea3f66 # sdk/witty-0.10 at bc41817

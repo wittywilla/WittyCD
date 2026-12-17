@@ -20,8 +20,8 @@ export type Bridge = {
   notify: (text: string, tone?: string) => Promise<unknown>
   close: (result?: unknown) => Promise<unknown>
   on: (name: string, f: (p: unknown) => void) => () => void
-  // SDK: the media address (witty.media) comes with the SDK branch sdk/host-tv; until it is merged
-  // into sdk/witty-0.10 the bridge has none, and the player says it can't play here.
+  // SDK: the media address (witty.media) isn't in the SDK yet (bc41817); until it is, the bridge has
+  // none, and the player hands the disc to the app's own player.
   media?: (operation: string, args?: { path?: Record<string, string>; query?: Record<string, string> }) => Promise<{ url: string }>
 }
 

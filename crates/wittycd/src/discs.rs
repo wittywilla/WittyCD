@@ -35,7 +35,15 @@ pub struct Discs {
 
 /// An item's files as the engine sees them.
 pub fn files_of(item: &Item) -> Vec<File> {
-    item.files.iter().map(|f| File { index: f.index, name: f.name.clone(), size: u64::try_from(f.size).unwrap_or(0) }).collect()
+    item.files
+        .iter()
+        // The path relative to the item (a sheet's files in a folder of their own), else the name.
+        .map(|f| File {
+            index: f.index,
+            name: if f.path.is_empty() { f.name.clone() } else { f.path.clone() },
+            size: u64::try_from(f.size).unwrap_or(0),
+        })
+        .collect()
 }
 
 /// Which of an item's files the disc is opened by: its sheet or container, else a raw image, else

@@ -5,6 +5,8 @@ What changed in WittyCD, newest first. What changed before it had a repository o
 
 ## 0.5.0
 
+- The compressed (AAC) sound quality and splitting a sheet's MP3 or other sound file work through the host's `transcode` (SDK bc41817); a sheet's audio in a folder of its own is found by its path.
+
 ### What's new
 
 - **Written in Rust, for WittyMediaServer 0.10.** Module API 7. The engine (`witty-cd`) and the module are Rust, the CD player is a view, and one program is the module and the command-line tool. No Go is left.

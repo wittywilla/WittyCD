@@ -25,10 +25,10 @@ pub fn group_of(path: &str) -> String {
 /// same group as a sheet of its name, so the two are one item. A `.iso` is left to the host and the
 /// other disc modules, as it is far more often a DVD or a data disc.
 ///
-/// SDK: a sheet also claims the files it names (`files` of the answer, at most 64, sdk/host-tv). The
-/// identify call doesn't let a module read the sheet, so which those are can't be known here yet;
-/// until it can, the group joins a sheet and its image of the same name, and a cue sheet's
-/// per-track WAV files are scanned as songs, as the host would anyway.
+/// An answer may also claim the files a sheet names (`files`, at most 64), but the identify call
+/// doesn't let a module read the sheet, so which those are isn't known here: the group joins a sheet
+/// and its image of the same name instead, and a cue sheet's per-track WAV files are scanned as songs,
+/// as the host would anyway.
 pub fn identify(i: &Identify) -> Identified {
     let name = Path::new(&i.path).file_name().and_then(|n| n.to_str()).unwrap_or_default();
     if name.starts_with("._") {
@@ -46,7 +46,13 @@ pub fn identify(i: &Identify) -> Identified {
         Some((_, b)) if !b.trim().is_empty() => b.trim().to_string(),
         _ => stem.to_string(),
     };
-    Identified { claim: true, kind: Some(crate::routes::KIND.into()), title: Some(title), group: Some(group_of(&i.path)) }
+    Identified {
+        claim: true,
+        kind: Some(crate::routes::KIND.into()),
+        title: Some(title),
+        group: Some(group_of(&i.path)),
+        files: Vec::new(),
+    }
 }
 
 /// What a disc says about itself, for the library.

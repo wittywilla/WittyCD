@@ -206,3 +206,35 @@ fn dual() {
     drop(module);
     let _ = routes::router(Arc::new(State::default()));
 }
+
+/// BIM-238: a sheet's sound file the engine can't read (MP3 and so on) is made into FLAC of CD audio
+/// by the host, from that one file of the item, into the module's data folder.
+#[test]
+fn foreign_audio_is_asked_for_as_cd_flac_in_the_data_folder() {
+    let rel = crate::host::foreign_name("7", 1, "Album.mp3");
+    let sent = serde_json::to_value(crate::host::foreign_request("7", 1, &rel)).unwrap();
+    assert_eq!(sent["item"], "7");
+    assert_eq!(sent["file"], 1);
+    assert_eq!(sent["profile"], "audio-file");
+    assert_eq!(sent["output"], json!({"format": "flac", "sampleRate": 44100, "bits": 16, "channels": 2, "to": format!("data:{rel}")}));
+    assert!(rel.starts_with("cuesheets/") && rel.ends_with(".flac"), "{rel}");
+    assert_ne!(rel, crate::host::foreign_name("7", 2, "Album.mp3"), "each file has its own FLAC");
+}
+
+/// A sheet whose audio is in a folder of its own opens by the item files' paths.
+#[test]
+fn a_sheets_audio_in_a_folder_is_found_by_its_path() {
+    let (mut item, _) = super::util::disc_item("9", false);
+    let cue = super::util::CUE.replace("FILE \"Album.bin\"", "FILE \"audio/Album.bin\"");
+    let bin = super::util::tone(0, super::util::SECTORS);
+    let mem = Arc::new(super::util::Mem {
+        files: vec![("Album.cue".into(), cue.into_bytes()), ("audio/Album.bin".into(), bin)],
+        ..Default::default()
+    });
+    item.files[1].path = "audio/Album.bin".into();
+    item.files[1].size = mem.files[1].1.len() as i64;
+    item.files[0].size = mem.files[0].1.len() as i64;
+    assert_eq!(crate::discs::files_of(&item)[1].name, "audio/Album.bin");
+    let disc = crate::discs::Discs::default().open(&item, mem, None, None).unwrap();
+    assert_eq!(disc.audio_tracks().len(), 3);
+}

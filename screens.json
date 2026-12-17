@@ -3,7 +3,6 @@
   "sdui": 9,
   "module": "wittycd",
   "theme": {
-    "scope": "wittycd",
     "label": "Audio CDs"
   },
   "pages": [
