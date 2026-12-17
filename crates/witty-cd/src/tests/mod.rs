@@ -5,3 +5,8 @@
 #![allow(clippy::all)]
 
 pub(crate) mod util;
+
+mod audit;
+mod foreign;
+mod fuzz;
+mod wittycd;
