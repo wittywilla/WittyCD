@@ -333,6 +333,7 @@ impl Disc {
         // What each file holds and how it is laid out.
         let mut first_err: Option<Error> = None;
         let single = files.len() == 1;
+        #[allow(clippy::needless_range_loop)] // files[i] and tracks are both read by index
         for i in 0..files.len() {
             let p = match resolve_beside(self.fs.as_ref(), &dir, &files[i].name) {
                 Ok(p) => p,

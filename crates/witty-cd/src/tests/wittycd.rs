@@ -548,3 +548,26 @@ fn toc_lookup_and_facts() {
     assert_eq!(Toc::default().cddb_id(), "");
     let _ = Arc::new(d);
 }
+
+/// The player's read by LBA gives the same samples as a stream of the whole disc.
+#[test]
+fn read_sectors_matches_the_whole_disc_stream() {
+    let (_dir, path, pcm) = cue_disc_for_sectors();
+    let disc = std::sync::Arc::new(crate::Disc::open(std::sync::Arc::new(crate::fs::StdFs), &path).unwrap());
+    let mut buf = vec![0u8; 2 * crate::SECTOR_BYTES as usize];
+    disc.read_sectors(0, &mut buf).unwrap();
+    assert_eq!(&buf[..], &pcm[..buf.len()]);
+    assert!(disc.read_sectors(-1, &mut buf).is_err());
+    assert!(disc.read_sectors(crate::MAX_SECTORS, &mut buf).is_err());
+}
+
+fn cue_disc_for_sectors() -> (tempfile::TempDir, std::path::PathBuf, Vec<u8>) {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
+    let pcm = super::util::tone(0, 150, 440.0);
+    let bin = dir.join("disc.bin");
+    std::fs::write(&bin, &pcm).unwrap();
+    let cue = dir.join("disc.cue");
+    std::fs::write(&cue, "FILE \"disc.bin\" BINARY\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n").unwrap();
+    (tmp, cue, pcm)
+}

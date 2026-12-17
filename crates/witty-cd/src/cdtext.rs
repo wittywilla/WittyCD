@@ -19,6 +19,9 @@ struct PackStream {
     text: Vec<u8>,
 }
 
+/// Which of a [`Text`]'s strings a pack type fills.
+type TextField = fn(&mut Text) -> &mut String;
+
 impl Disc {
     /// Reads CD-TEXT packs and fills in the disc's and tracks' text, without replacing anything
     /// already set. Says how many good packs it found. Text in a character set it can't show
@@ -68,7 +71,7 @@ impl Disc {
             );
             return good;
         }
-        let fields: [(u8, fn(&mut Text) -> &mut String); 6] = [
+        let fields: [(u8, TextField); 6] = [
             (0x80, |t| &mut t.title),
             (0x81, |t| &mut t.performer),
             (0x82, |t| &mut t.songwriter),

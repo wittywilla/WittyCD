@@ -7,13 +7,13 @@
 pub(crate) mod util;
 
 mod audit;
+mod ccd;
+mod chd;
+mod flacdec;
 mod foreign;
 mod fuzz;
-mod wittycd;
-mod flacdec;
-mod chd;
 mod fuzz_chd;
-mod ccd;
 mod fuzz_formats;
 mod nrg;
 mod tocfile;
+mod wittycd;

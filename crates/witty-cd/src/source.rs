@@ -369,6 +369,15 @@ impl Disc {
         }
         Ok(AudioFile { src, offset: 0, size, big_endian, declared })
     }
+    /// Reads audio sectors from `lba` on as little-endian PCM, 2352 bytes each, for a player or a
+    /// rip: `buf` should hold whole sectors. Sectors the image doesn't supply, and data sectors,
+    /// read as silence, so a damaged place is a dropout. Only a real read failure is an error.
+    pub fn read_sectors(&self, lba: i64, buf: &mut [u8]) -> io::Result<()> {
+        if !(0..crate::MAX_SECTORS).contains(&lba) {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "that sector isn't on a disc"));
+        }
+        self.read_audio(lba, 0, buf)
+    }
 
     /// Fills p with little-endian samples from the disc, starting skip bytes into sector lba.
     /// Anything the image doesn't supply reads as silence, so a damaged sector is a dropout rather

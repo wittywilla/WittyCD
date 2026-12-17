@@ -47,7 +47,7 @@ impl Disc {
                 }
                 at -= n;
             }
-            if lba < 0 || !self.extent_at(lba).is_some_and(|e| e.src.is_some()) {
+            if lba < 0 || self.extent_at(lba).is_none_or(|e| e.src.is_none()) {
                 continue;
             }
             // Read as stored, so both byte orders can be judged.
