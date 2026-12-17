@@ -5,3 +5,4 @@
 #![allow(clippy::all)]
 
 pub(crate) mod util;
+mod flacdec;
