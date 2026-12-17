@@ -5,3 +5,15 @@
 #![allow(clippy::all)]
 
 pub(crate) mod util;
+
+mod audit;
+mod ccd;
+mod chd;
+mod flacdec;
+mod foreign;
+mod fuzz;
+mod fuzz_chd;
+mod fuzz_formats;
+mod nrg;
+mod tocfile;
+mod wittycd;
