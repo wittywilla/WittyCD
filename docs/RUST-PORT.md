@@ -170,7 +170,24 @@ drives it in a headless browser with a made-up host (muted).
 
 *As of 2026-12-17.*
 
-**In flight:** nothing is uncommitted. Branch `rust-0.10` is pushed, and the module is built on the SDK at `bc41817`.
+**In flight (WIP commit, tests not yet run):** SDK pin a514288, which has `witty.media` and `extends.players[].stream`. Done so far:
+
+- `src/witty.js` is the new bridge, and `host.ts` takes the string `witty.media` answers; `canStream` is gone.
+- `witty.json` has `players[0].stream = "cdStream"`, and cdStream's default format is now WAV, so the app's player can seek with Range.
+- `engine.ts` has `discPlace`, and the view hands the disc to the app's player on `pagehide` while it plays (CD-051).
+
+Left to do:
+
+1. Update `tests/host.test.mjs`:
+   - `media` now returns a string, and there is no `canStream`.
+   - `play` gets the place from `discPlace`.
+2. Add tests:
+   - `discPlace` in `tests/engine.test.mjs`.
+   - In `scripts/test-web.mjs`: `players[0].stream === 'cdStream'`.
+   - In Rust: cdStream with no format answers WAV with ranges.
+3. Run `cargo test`, clippy, `npm test`, `witty check --strict` and `witty test`.
+4. Flip CD-051, CD-045 and CD-049 in `docs/port-notes/module.md` and in a WittyMediaServer parity PR.
+5. Ask module-sdk to confirm that the host fills a stream route's item into its single path parameter (`{id}`).
 
 **Open PRs:**
 

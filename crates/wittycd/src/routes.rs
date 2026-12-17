@@ -334,7 +334,7 @@ pub struct StreamQuery {
     pub loops: String,
     /// "0" turns pre-emphasis correction off.
     pub deemphasis: String,
-    /// flac (the default), wav or pcm.
+    /// flac, wav (the default: what the app's own player gets) or pcm.
     pub format: String,
     /// The sample to start at.
     pub start: String,
@@ -388,8 +388,9 @@ impl StreamQuery {
             }
         };
         let format = match self.format.as_str() {
-            "" | "flac" => Format::Flac,
-            "wav" => Format::Wav,
+            "flac" => Format::Flac,
+            // The app's own player asks with no format, and seeks with Range: WAV answers it.
+            "" | "wav" => Format::Wav,
             "pcm" => Format::Pcm,
             _ => return Err(problem(400, "format is flac, wav or pcm")),
         };

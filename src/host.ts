@@ -20,9 +20,8 @@ export type Bridge = {
   notify: (text: string, tone?: string) => Promise<unknown>
   close: (result?: unknown) => Promise<unknown>
   on: (name: string, f: (p: unknown) => void) => () => void
-  // SDK: the media address (witty.media) isn't in the SDK yet (bc41817); until it is, the bridge has
-  // none, and the player hands the disc to the app's own player.
-  media?: (operation: string, args?: { path?: Record<string, string>; query?: Record<string, string> }) => Promise<{ url: string }>
+  /** A signed address, good for about ten minutes, for one of the module's own GET routes. */
+  media: (operation: string, args?: { path?: Record<string, string>; query?: Record<string, string> }) => Promise<string>
 }
 
 export type Settings = { quality: CdQuality; insertEffect: boolean; insertSound: boolean }
@@ -39,8 +38,6 @@ export type Host = {
   /** A television: a remote and no keyboard, so no key hints. */
   tv: boolean
   params: { item: string; play: boolean; track?: number }
-  /** Whether the bridge can give a media address at all. */
-  canStream: boolean
   disc: (id: Id) => Promise<CdDisc>
   /** The address of the disc's stream for the audio element: lossless, from the stream route. */
   stream: (id: Id, query: Record<string, string>) => Promise<string>
@@ -75,12 +72,8 @@ export function hostOf(b: Bridge): Host {
     admin: !!b.hello.person?.admin,
     tv: b.hello.platform === 'tvos' || b.hello.platform === 'androidtv',
     params: { item: String(p.item ?? ''), play: String(p.play ?? '') === '1', track: Number.isFinite(track) ? track : undefined },
-    canStream: typeof b.media === 'function',
     disc: async (id) => (await b.call('getCd', { path: { id: s(id) } })) as CdDisc,
-    stream: async (id, query) => {
-      if (typeof b.media !== 'function') throw new Error('This app can’t play discs in this view yet')
-      return (await b.media('cdStream', { path: { id: s(id) }, query })).url
-    },
+    stream: (id, query) => b.media('cdStream', { path: { id: s(id) }, query }),
     compressed: async (id, o) => ((await b.call('cdCompressed', { path: { id: s(id) }, body: o })) as { url: string }).url,
     graphics: async (id, from, sectors) => {
       const r = (await b.call('cdGraphics', { path: { id: s(id) }, query: { from: String(from), sectors: String(sectors), encoding: 'base64' } })) as { data?: string }
@@ -88,11 +81,8 @@ export function hostOf(b: Bridge): Host {
     },
     matches: async (id) => ((await b.call('cdMatches', { path: { id: s(id) } })) as { matches?: Match[] }).matches ?? [],
     identify: async (id, releaseId) => (await b.call('identifyCd', { path: { id: s(id) }, body: { releaseId } })) as CdDisc,
-    cover: async (id, release) => {
-      // SDK: as stream, an address from witty.media; its img-src in the view's content rules is the SDK's to give.
-      if (typeof b.media !== 'function') throw new Error('no media addresses here')
-      return (await b.media('cdCover', { path: { id: s(id) }, query: { release } })).url
-    },
+    // A cover is an address from witty.media too: the view's img-src allows those.
+    cover: (id, release) => b.media('cdCover', { path: { id: s(id) }, query: { release } }),
     poster: async (id) => (await b.image(s(id), { kind: 'primary', width: 600 })).url,
     settings: async () => {
       const r = (await b.call('getMySettings')) as { values?: Partial<Settings> }

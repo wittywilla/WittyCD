@@ -5,13 +5,14 @@
 // app: the view brings its own look (player.css), and takes only the mode and tokens the app gives.
 //
 // Left out of the old web app's page, with why:
-//  - the visualizer (V): it was the app's own plugin, which a view's frame can't reach;
+//  - the visualizer (V) and Play On: they are the app's own player's, which a view's frame can't
+//    reach; the view hands the disc to that player (Play on another device, or by leaving the view);
 //  - the drive's insert sound: the view never makes a sound of its own, so insertSound only says
 //    whether the app's own player would;
 //  - saving the place on the disc: the Host API has no call for a person's progress.
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import {
-  SECTORS_PER_SEC, announcement, clock, displayTitle, generatedArt, identifyLabel, keyAction, nextRepeat, nextTimeMode, offersCompressed,
+  SECTORS_PER_SEC, announcement, clock, discPlace, displayTitle, generatedArt, identifyLabel, keyAction, nextRepeat, nextTimeMode, offersCompressed,
   programAdd, programRemove, repeatLabel, repeatText, spoken, timeDisplay, two,
   type CdDisc, type CdQuality, type TimeMode,
 } from './engine.ts'
@@ -152,6 +153,20 @@ export function CdPlayer({ host }: { host: Host }) {
   }, [discId])
 
   useEffect(() => { if (phase === 'ready') playKey.current?.focus({ preventScroll: true }) }, [phase])
+
+  // Leaving the view while the disc plays hands it to the app's own player (extends.players' stream),
+  // at the same place on the disc, so it plays on in the bar along the bottom (CD-051).
+  const handOver = useRef<() => void>(() => {})
+  handOver.current = () => {
+    if (!mine || !playing || mine.stopped) return
+    host.playInApp(mine.disc.id, discPlace(mine.disc, mine.track, mine.trackSec)).catch(() => {})
+    audioRef.current?.pause()
+  }
+  useEffect(() => {
+    const f = () => handOver.current()
+    window.addEventListener('pagehide', f)
+    return () => window.removeEventListener('pagehide', f)
+  }, [])
   useLevels(audioEl, phase === 'ready' && visible && playing && !!mine, meterL, meterR)
 
   const eject = () => {
@@ -253,7 +268,7 @@ export function CdPlayer({ host }: { host: Host }) {
             <div className="cdp-actions">
               <button className="btn ghost sm" onClick={() => setDetails(!details)} aria-expanded={details}><IconInfo /> About this disc</button>
               {/* The app's own player has Play On; this hands the disc to it, at the place it is. */}
-              <button className="btn ghost sm" onClick={() => host.playInApp(disc.id, mine?.discSec ?? 0).catch(() => {})} title="Opens the disc in the app’s own player, which can send it to another device"><IconDevices /> Play on another device</button>
+              <button className="btn ghost sm" onClick={() => { host.playInApp(disc.id, mine ? discPlace(disc, mine.track, mine.trackSec) : 0).catch(() => {}); audioRef.current?.pause() }} title="Opens the disc in the app’s own player, which can send it to another device"><IconDevices /> Play on another device</button>
               {host.admin && <button className={'btn sm ' + (disc.lookup === 'ask' ? 'primary' : 'ghost')} onClick={() => setIdentify(true)}><IconSearch /> {identifyLabel(disc)}</button>}
             </div>
             {disc.warnings.filter((w) => w.code !== 'data-track' && w.code !== 'no-sheet').map((w) => <div key={w.code} className="cdp-note" role="note">{w.message}</div>)}

@@ -184,6 +184,16 @@ export function streamQuery(o: { format: CdFormat; tracks: number[] | null; loop
   return q
 }
 
+/**
+ * Where a place in the stream is on the whole disc as laid out, in seconds: what the app's own player
+ * is handed, since it plays the disc from cdStream with no program, shuffle or loops. A place in a
+ * pregap is its track's index 1.
+ */
+export function discPlace(disc: CdDisc, track: CdTrack | null, trackSec: number): number {
+  if (!track) return 0
+  return Math.max(0, sampleOfLba(layout(disc, null), track.start) / CD_RATE + Math.max(0, trackSec))
+}
+
 /** The label of the admin's button for finding the album. */
 export const identifyLabel = (disc: Pick<CdDisc, 'lookup' | 'matches'>) =>
   disc.lookup === 'ask' ? `Choose from ${disc.matches} matches` : disc.lookup === 'matched' ? 'Change album' : 'Find this album'

@@ -19,7 +19,7 @@ tokio-stream = { version = "0.1", default-features = false }
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "json"] }
 # TLS with ring: small, the low-end choice. Module CI installs musl-gcc for its C part.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
-witty = { git = "https://github.com/wittywilla/WittyModule", rev = "bc41817" }
+witty = { git = "https://github.com/wittywilla/WittyModule", rev = "a514288" }
 witty-cd = { path = "../witty-cd" }
 
 [dev-dependencies]

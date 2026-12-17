@@ -5,9 +5,9 @@
 // wrong. Tracks and indexes are places in that run, worked out from the disc's table the same way
 // the module lays the stream out (engine.ts).
 //
-// The element is the view's own. The disc keeps playing in the app's own player when someone leaves
-// the view through extends.players' stream (the app's player, not this one), so nothing here needs
-// to outlive the page.
+// The element is the view's own. When someone leaves the view while it plays, the view hands the
+// disc to the app's own player (witty.play), which plays cdStream through extends.players' stream,
+// so nothing here needs to outlive the page.
 //
 // Progress: the old web app saved the place on the disc every 14 seconds and forgot it on Stop. The
 // Host API has no call for a person's progress, so the view can't, and the disc starts at its

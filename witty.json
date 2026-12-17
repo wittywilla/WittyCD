@@ -105,7 +105,8 @@
         "mediaKinds": [
           "cd"
         ],
-        "view": "player"
+        "view": "player",
+        "stream": "cdStream"
       }
     ],
     "actions": [

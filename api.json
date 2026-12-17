@@ -50,7 +50,7 @@
       "get": {
         "operationId": "cdStream",
         "summary": "The disc's audio as one gapless stream: the whole disc, or tracks in a chosen order, any number of times.",
-        "description": "The player's stream operation. WAV and PCM (little-endian 16-bit stereo at 44.1 kHz) answer byte ranges; FLAC is made from the start sample on, with no ranges. At most 16 FLAC streams at once; more are answered 503 with Retry-After.",
+        "description": "The player's stream operation, and extends.players' stream: the app's own player asks for it with the item alone, and gets WAV. WAV and PCM (little-endian 16-bit stereo at 44.1 kHz) answer byte ranges; FLAC is made from the start sample on, with no ranges. At most 16 FLAC streams at once; more are answered 503 with Retry-After.",
         "x-witty-auth": "user",
         "parameters": [
           {
@@ -97,7 +97,7 @@
             "name": "format",
             "in": "query",
             "required": false,
-            "description": "flac (the default), wav or pcm.",
+            "description": "flac, wav (the default: what the app’s own player gets) or pcm.",
             "schema": {
               "type": "string",
               "maxLength": 8
