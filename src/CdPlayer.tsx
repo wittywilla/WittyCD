@@ -1,56 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 WittyWilla and contributors
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, fmtRuntime, getPrefs, mediaUrl } from '@wms/app/api'
-import { useCd } from '@wms/app/audio/player'
-import { PlayOnButton } from '@wms/app/remote/PlayOnButton'
-import { type CdDisc, type CdNow, type CdRepeat } from './cdEngine'
-import { BackLink, EmptyState, Spinner } from '@wms/app/components/common'
-import LegalNote from '@wms/app/components/LegalNote'
-import { IconClose, IconDisc, IconEject, IconFf, IconInfo, IconNext, IconPause, IconPlay, IconPlus, IconPrev, IconRew, IconSearch, IconStop, IconTrash } from '@wms/app/icons'
-import { toast, useApp } from '@wms/app/state'
-import { CdGraphics } from './CdGraphics'
-import InsertDisc from '@wms/app/player/InsertDisc'
-import { VisualizerView } from '@wms/app/audio/visualizer'
-import './cd.css'
+// The CD player (the view "player"): a panel with the disc, the display, the list of tracks and the
+// keys. The disc goes in with a short animation and spins on the stage. It looks the same in every
+// app: the view brings its own look (player.css), and takes only the mode and tokens the app gives.
+//
+// Left out of the old web app's page, with why:
+//  - the visualizer (V): it was the app's own plugin, which a view's frame can't reach;
+//  - the drive's insert sound: the view never makes a sound of its own, so insertSound only says
+//    whether the app's own player would;
+//  - saving the place on the disc: the Host API has no call for a person's progress.
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import {
+  SECTORS_PER_SEC, announcement, clock, displayTitle, generatedArt, identifyLabel, keyAction, nextRepeat, nextTimeMode, offersCompressed,
+  programAdd, programRemove, repeatLabel, repeatText, spoken, timeDisplay, two,
+  type CdDisc, type CdQuality, type TimeMode,
+} from './engine.ts'
+import { DEFAULT_SETTINGS, type Host, type Match, type Settings } from './host.ts'
+import { canHls, useCdEngine, type CdActions, type CdNow } from './player.ts'
+import { CdGraphics } from './CdGraphics.tsx'
+import { IconClose, IconDevices, IconDisc, IconEject, IconFf, IconInfo, IconNext, IconPause, IconPlay, IconPlus, IconPrev, IconRew, IconSearch, IconStop, IconTrash } from './icons.tsx'
 
-// The CD player: a panel in the look and theme of the rest of the app (tokens only), with
-// the disc, the display, the list of tracks and the keys. The disc goes in as on the disc
-// loading screen and spins on the stage. The music itself lives in the audio player, so it
-// carries on, with the bar along the bottom, when you leave this page.
+const prefersReduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-const SECTORS_PER_SEC = 75
-
-// The visualizer is a plugin of its own, which arrives with the first press: the app's small
-// loader for it is all this imports, and an app without it leaves the button out.
-type VizProps = { media: () => HTMLMediaElement | null; place: 'panel' | 'full'; onPlace?: (p: string) => void; onClose?: () => void }
-const findViz = VisualizerView ? () => Promise.resolve({ VisualizerView: VisualizerView as unknown as React.ComponentType<VizProps> }) : undefined
-
-const clock = (sec: number) => {
-  const s = Math.floor(Math.abs(sec))
-  return `${sec < 0 ? '-' : ''}${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
-}
-const spoken = (sec: number) => {
-  const s = Math.floor(Math.abs(sec))
-  return `${Math.floor(s / 60)} minutes ${s % 60} seconds`
-}
-const two = (n: number) => String(n).padStart(2, '0')
-
-// A label for a disc with no picture: colours worked out from its ID, so one disc
-// always looks the same.
-function generatedArt(seed: string) {
-  let h = 0
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0
-  const a = h % 360, b = (a + 40 + (h >> 9) % 80) % 360, c = (a + 180 + (h >> 17) % 60) % 360
-  return `conic-gradient(from ${(h >> 3) % 360}deg, hsl(${a} 62% 42%), hsl(${b} 58% 30%), hsl(${c} 54% 38%), hsl(${a} 62% 42%))`
-}
-
-const prefersReduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-
-// Two level bars, taken from what the audio element is playing. Nothing is wired
-// through it (music must carry on if this stops), and it runs only while on screen.
-function useLevels(el: HTMLAudioElement | null, on: boolean, left: React.RefObject<HTMLElement | null>, right: React.RefObject<HTMLElement | null>) {
+// Two level bars, taken from what the audio element is playing. Nothing is wired through it (the
+// music must carry on if this stops), and it runs only while on screen.
+function useLevels(el: HTMLAudioElement | null, on: boolean, left: RefObject<HTMLElement | null>, right: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const capture = (el as (HTMLAudioElement & { captureStream?: () => MediaStream }) | null)?.captureStream
     const AC = window.AudioContext
@@ -113,182 +87,159 @@ function useVisible() {
   return visible
 }
 
-// A button's tooltip names its computer key, except in TV mode (the server marks it on <html>),
-// where there is a remote and no keyboard (the server's docs/TV-MODE.md).
-const keyHint = (label: string, key: string) => (document.documentElement.classList.contains('tv-mode') ? label : `${label} (${key})`)
+function Spinner() {
+  return <div className="cdp-spinner" role="status" aria-label="Loading"><span /></div>
+}
 
-export default function CdPlayer() {
-  const { id } = useParams()
-  const discId = Number(id)
-  const [params] = useSearchParams()
-  const nav = useNavigate()
-  const { user } = useApp()
-  const { now, actions, audioEl, playing, toggle } = useCd()
+function EmptyState({ title, text, action }: { title: string; text: string; action?: React.ReactNode }) {
+  return (
+    <div className="cdp-empty">
+      <IconDisc />
+      <h1>{title}</h1>
+      <p>{text}</p>
+      {action && <div className="cdp-actions">{action}</div>}
+    </div>
+  )
+}
+
+export function CdPlayer({ host }: { host: Host }) {
+  const discId = host.params.item
+  const audioRef = useRef<HTMLAudioElement>(null)
+  const [audioEl, setAudioEl] = useState<HTMLAudioElement | null>(null)
+  const { now, actions, playing, error } = useCdEngine(host, audioRef)
   const [disc, setDisc] = useState<CdDisc | null>(null)
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
+  const [art, setArt] = useState('')
   const [err, setErr] = useState('')
   const [phase, setPhase] = useState<'loading' | 'confirm' | 'inserting' | 'ready'>('loading')
-  const [timeMode, setTimeMode] = useState<'elapsed' | 'remain' | 'disc'>('elapsed')
+  const [timeMode, setTimeMode] = useState<TimeMode>('elapsed')
   const [editing, setEditing] = useState(false)
   const [details, setDetails] = useState(false)
   const [identify, setIdentify] = useState(false)
   const [showGraphics, setShowGraphics] = useState(true)
   const [ejecting, setEjecting] = useState(false)
-  const [viz, setViz] = useState<'off' | 'panel' | 'full'>('off')
-  const [Viz, setVizComponent] = useState<React.ComponentType<VizProps> | null>(null)
-  const [vizAllowed, setVizAllowed] = useState(true)
-  // One function for good: the plugin starts over whenever it is handed a new one.
-  const vizMedia = useCallback(() => audioEl, [audioEl])
   const playKey = useRef<HTMLButtonElement>(null)
   const meterL = useRef<HTMLElement>(null)
   const meterR = useRef<HTMLElement>(null)
   const visible = useVisible()
-  const mine = now?.disc.id === discId ? now : null
-  const autoPlay = params.get('play') === '1'
-  const startTrack = params.get('track') ? Number(params.get('track')) : undefined
+  const mine = now && String(now.disc.id) === String(discId) ? now : null
+  const autoPlay = host.params.play
+  const startTrack = host.params.track
+  const keyHint = (label: string, key: string) => (host.tv ? label : `${label} (${key})`)
 
-  const begin = (d: CdDisc) => {
-    pending.current = { disc: d, tries: 0 }
-    actions.insert(d, { play: autoPlay || startTrack != null, track: startTrack })
+  useEffect(() => { setAudioEl(audioRef.current) }, [])
+
+  const begin = useCallback((d: CdDisc, s: Settings) => {
+    actions.insert(d, { play: autoPlay || startTrack != null, track: startTrack, quality: s.quality })
     setPhase('ready')
-  }
-  // The app loads the player engine once the page is idle, and drops a call made before it is
-  // there (WittyMediaServer#885): opened straight from an address, the disc went nowhere and
-  // the deck said LOADING for good. Until the engine has the disc, insert it again, a few times.
-  const pending = useRef<{ disc: CdDisc; tries: number } | null>(null)
-  useEffect(() => {
-    if (mine) { pending.current = null; return }
-    if (phase !== 'ready' || !pending.current) return
-    const t = setInterval(() => {
-      const p = pending.current
-      if (!p || p.tries++ >= 40) { clearInterval(t); return }
-      actions.insert(p.disc, { play: autoPlay || startTrack != null, track: startTrack })
-    }, 250)
-    return () => clearInterval(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, !!mine])
+  }, [actions, autoPlay, startTrack])
+
   useEffect(() => {
     let live = true
     setErr('')
-    api.get<CdDisc>(`/cd/${discId}`).then((d) => {
+    if (!discId) { setErr('No disc was given to play.'); return }
+    Promise.all([host.disc(discId), host.settings().catch(() => DEFAULT_SETTINGS)]).then(([d, s]) => {
       if (!live) return
       setDisc(d)
-      if (now?.disc.id === discId) {
-        actions.refresh(d)
-        if (startTrack != null) actions.goTrack(startTrack, true)
-        setPhase('ready')
-      } else if (d.problem) setPhase('confirm')
-      else if (d.insertEffect && !prefersReduced()) setPhase('inserting')
-      else begin(d)
-    }).catch((e) => { if (live) setErr(e.message) })
+      setSettings(s)
+      host.poster(d.id).then((u) => { if (live) setArt(u) }, () => {})
+      if (d.problem) setPhase('confirm')
+      else if (d.insertEffect && s.insertEffect && !prefersReduced()) setPhase('inserting')
+      else begin(d, s)
+    }).catch((e: unknown) => { if (live) setErr(e instanceof Error ? e.message : 'This disc can’t be read.') })
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [discId])
 
   useEffect(() => { if (phase === 'ready') playKey.current?.focus({ preventScroll: true }) }, [phase])
-  useLevels(audioEl, phase === 'ready' && visible && playing && !!mine && viz === 'off', meterL, meterR)
-
-  // The owner can remove the plugin in the module store, which hides its button.
-  useEffect(() => { if (findViz) getPrefs().then((p) => setVizAllowed((p as { visualizer?: boolean }).visualizer !== false)).catch(() => {}) }, [])
-  const vizAvailable = !!findViz && vizAllowed
-  const vizOn = viz !== 'off'
-  const toggleViz = () => {
-    if (vizOn) { setViz('off'); return }
-    setViz('panel')
-    if (!Viz) findViz?.().then((m) => setVizComponent(() => m.VisualizerView)).catch(() => setViz('off'))
-  }
+  useLevels(audioEl, phase === 'ready' && visible && playing && !!mine, meterL, meterR)
 
   const eject = () => {
-    if (ejecting) return
+    if (ejecting || !disc) return
     setEjecting(true)
     setTimeout(() => {
       actions.eject()
-      nav(`/library/${disc?.libraryId ?? ''}`)
+      host.library(disc.libraryId).catch(() => {})
     }, prefersReduced() ? 0 : 420)
   }
 
-  // Keys. Arrows stay with spatial navigation, so a remote can move around the deck.
+  // Keys. Arrows stay with spatial navigation, so a remote can move round the deck.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
-      if (t?.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'range' || t?.tagName === 'TEXTAREA' || t?.tagName === 'SELECT') return
+      if ((t?.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'range') || t?.tagName === 'TEXTAREA' || t?.tagName === 'SELECT') return
       if (document.querySelector('[role=dialog]') || e.ctrlKey || e.metaKey || e.altKey) return
       if (!mine) return
-      const act: Record<string, () => void> = {
-        ' ': toggle, k: toggle, MediaPlayPause: toggle,
-        j: () => actions.nudge(-10), l: () => actions.nudge(10), MediaRewind: () => actions.nudge(-10), MediaFastForward: () => actions.nudge(10),
-        n: actions.next, p: actions.prev, PageDown: actions.next, PageUp: actions.prev, MediaTrackNext: actions.next, MediaTrackPrevious: actions.prev, ChannelDown: actions.next, ChannelUp: actions.prev,
-        s: actions.stop, MediaStop: actions.stop, e: eject,
-        r: () => actions.setRepeat(mine.repeat === 'off' ? 'all' : mine.repeat === 'all' ? 'one' : 'off'),
-        h: () => actions.setShuffle(!mine.shuffle),
-        ...(vizAvailable ? { v: toggleViz } : {}),
-      }
-      const f = act[e.key]
-      if (!f) return
+      const name = keyAction(e.key)
+      if (!name) return
       // Space on a button presses that button.
       if (e.key === ' ' && t?.tagName === 'BUTTON' && t !== playKey.current) return
       e.preventDefault()
-      f()
+      const run: Record<typeof name, () => void> = {
+        toggle: actions.toggle, back10: () => actions.nudge(-10), forward10: () => actions.nudge(10),
+        next: actions.next, prev: actions.prev, stop: actions.stop, eject,
+        repeat: () => actions.setRepeat(nextRepeat(mine.repeat)), shuffle: () => actions.setShuffle(!mine.shuffle),
+      }
+      run[name]()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  if (err) return <EmptyState icon={<IconInfo />} title="This disc can’t be played" text={err} action={<button className="btn" onClick={() => nav(-1)}>Back</button>} />
-  if (!disc) return <Spinner />
+  const audio = <audio ref={audioRef} preload="auto" className="cdp-audio" />
 
-  const art = disc.poster ? mediaUrl(`/api/items/${disc.id}/poster`) : ''
-  const label = art ? { backgroundImage: `url(${art})` } : { backgroundImage: generatedArt(disc.discId) }
+  if (err) return <div className="cdp-page">{audio}<EmptyState title="This disc can’t be played" text={err} action={<button className="btn" onClick={() => host.library(disc?.libraryId ?? '').catch(() => {})}>Back</button>} /></div>
+  if (!disc) return <div className="cdp-page">{audio}<Spinner /></div>
+
+  const label: CSSProperties = art ? { backgroundImage: `url(${art})` } : { backgroundImage: generatedArt(disc.discId) }
   const audioTracks = disc.tracks.filter((t) => t.audio)
   const spinning = !!mine && playing && visible && !ejecting
+  const canCompress = offersCompressed(disc, canHls(audioEl))
 
   if (phase === 'confirm') {
     return (
       <div className="cdp-page">
-        <EmptyState icon={<IconDisc />} title={disc.title}
+        {audio}
+        <EmptyState title={disc.title}
           text={disc.warnings.find((w) => w.code === disc.problem)?.message || 'This disc may not sound like music.'}
-          action={<><button className="btn primary" onClick={() => begin(disc)}>Play it anyway</button> <button className="btn ghost" onClick={() => nav(-1)}>Back</button></>} />
+          action={<><button className="btn primary" onClick={() => begin(disc, settings)}>Play it anyway</button> <button className="btn ghost" onClick={() => host.library(disc.libraryId).catch(() => {})}>Back</button></>} />
       </div>
     )
   }
 
   return (
     <div className="cdp-page">
+      {audio}
       {phase === 'inserting' && (
-        <div className="cdp-insert">
-          <InsertDisc poster={art || undefined} title={disc.title} label="CD" sound={disc.insertSound} onDone={() => begin(disc)} />
+        <div className="cdp-insert" role="img" aria-label={`Putting in ${disc.title}`}>
+          <div className="cdp-insert-disc" style={label} onAnimationEnd={() => begin(disc, settings)}><span>CD</span></div>
         </div>
       )}
-      {/* While the disc goes in, the page behind the full-screen loading screen can't be reached by keys or a screen reader. */}
+      {/* While the disc goes in, the page behind it can't be reached by keys or a screen reader. */}
       <div inert={phase === 'inserting' || undefined}>
-      <BackLink to={`/library/${disc.libraryId}`} label="Back to the library" />
       <section className={'cdw' + (ejecting ? ' ejecting' : '')} aria-label="CD player">
         <header className="cdw-title">
           <span className={'cdp-led' + (mine && playing ? ' on' : '')} aria-hidden="true" />
           <span className="cdw-brand" aria-hidden="true">Witty<b>CD</b></span>
           <span className="cdw-now" aria-hidden="true">{mine?.track && !mine.stopped ? `${playing ? 'Now playing' : 'Paused'}: ${mine.track.title}` : disc.title}</span>
         </header>
+        {error && <div className="cdp-note error" role="alert">{error}</div>}
         <div className="cdw-body">
           <div className="cdw-main">
             <div className="cdw-stage">
-              {vizOn ? (
-                <div className="cdw-viz">
-                  {Viz && audioEl && <Viz media={vizMedia} place={viz === 'full' ? 'full' : 'panel'} onPlace={(p) => setViz(p === 'full' ? 'full' : 'panel')} onClose={() => setViz('off')} />}
-                </div>
-              ) : (
-                <div className="cdp-lid">
-                  <div className="cdp-well">
-                    <div className="cdp-plane">
-                      <div className={'cdp-disc' + (spinning ? ' spin' : '')}>
-                        <div className="cdp-label" style={label}>{!art && <span>{disc.title}</span>}</div>
-                        <div className="cdp-hole" />
-                      </div>
+              <div className="cdp-lid">
+                <div className="cdp-well">
+                  <div className="cdp-plane">
+                    <div className={'cdp-disc' + (spinning ? ' spin' : '')}>
+                      <div className="cdp-label" style={label}>{!art && <span>{disc.title}</span>}</div>
+                      <div className="cdp-hole" />
                     </div>
                   </div>
                 </div>
-              )}
-              {!vizOn && disc.hasGraphics && showGraphics && mine && <CdGraphics disc={disc} now={mine} el={audioEl} />}
+              </div>
+              {disc.hasGraphics && showGraphics && mine && <CdGraphics host={host} disc={disc} now={mine} el={audioEl} />}
             </div>
-            <Display disc={disc} now={mine} playing={playing} timeMode={timeMode} cycleTime={() => setTimeMode(timeMode === 'elapsed' ? 'remain' : timeMode === 'remain' ? 'disc' : 'elapsed')} meterL={meterL} meterR={meterR} />
+            <Display disc={disc} now={mine} playing={playing} timeMode={timeMode} cycleTime={() => setTimeMode(nextTimeMode(timeMode))} meterL={meterL} meterR={meterR} />
           </div>
           <aside className="cdw-side" aria-label="Disc">
             <header className="cdp-head">
@@ -296,22 +247,23 @@ export default function CdPlayer() {
               <div className="cdw-head-text">
                 <h1>{disc.title}</h1>
                 <p className="cdp-artist">{[disc.artist, disc.year].filter(Boolean).join(' · ')}</p>
-                <p className="cdp-sum">{audioTracks.length} {audioTracks.length === 1 ? 'track' : 'tracks'} · {fmtRuntime(disc.durationSec)}</p>
+                <p className="cdp-sum">{audioTracks.length} {audioTracks.length === 1 ? 'track' : 'tracks'} · {runtime(disc.durationSec)}</p>
               </div>
             </header>
             <div className="cdp-actions">
               <button className="btn ghost sm" onClick={() => setDetails(!details)} aria-expanded={details}><IconInfo /> About this disc</button>
-              <PlayOnButton className="btn ghost sm" source={{ kind: 'item', itemId: disc.id, itemKind: 'cd-image', title: disc.title }} />
-              {user?.isAdmin && <button className={'btn sm ' + (disc.lookup === 'ask' ? 'primary' : 'ghost')} onClick={() => setIdentify(true)}><IconSearch /> {disc.lookup === 'ask' ? `Choose from ${disc.matches} matches` : disc.lookup === 'matched' ? 'Change album' : 'Find this album'}</button>}
+              {/* The app's own player has Play On; this hands the disc to it, at the place it is. */}
+              <button className="btn ghost sm" onClick={() => host.playInApp(disc.id, mine?.discSec ?? 0).catch(() => {})} title="Opens the disc in the app’s own player, which can send it to another device"><IconDevices /> Play on another device</button>
+              {host.admin && <button className={'btn sm ' + (disc.lookup === 'ask' ? 'primary' : 'ghost')} onClick={() => setIdentify(true)}><IconSearch /> {identifyLabel(disc)}</button>}
             </div>
             {disc.warnings.filter((w) => w.code !== 'data-track' && w.code !== 'no-sheet').map((w) => <div key={w.code} className="cdp-note" role="note">{w.message}</div>)}
-            {details && <Details disc={disc} now={mine} actions={actions} />}
+            {details && <Details disc={disc} now={mine} actions={actions} canCompress={canCompress} />}
             {editing && <ProgramBar program={mine?.program || null} disc={disc} onChange={actions.setProgram} onDone={() => setEditing(false)} />}
             <div className="cdw-list">
               <div className="cdw-list-head" aria-hidden="true"><span>#</span><span>Title</span><span>Length</span></div>
               <TrackRows disc={disc} now={mine} playing={playing} editing={editing}
                 onPlay={(n) => { if (mine) actions.goTrack(n, true) }}
-                onAdd={(n) => actions.setProgram([...(mine?.program || []), n])}
+                onAdd={(n) => actions.setProgram(programAdd(mine?.program || null, n))}
                 onHidden={() => actions.goHidden()} />
             </div>
           </aside>
@@ -319,7 +271,7 @@ export default function CdPlayer() {
         <footer className="cdw-bar">
           {mine && mine.track ? (
             <input className="range cdp-seek" type="range" min={0} max={Math.max(1, Math.floor(mine.trackLen))} step={1} value={Math.max(0, Math.min(mine.trackSec, mine.trackLen))}
-              style={{ '--pct': (mine.trackLen > 0 ? Math.max(0, Math.min(100, (mine.trackSec / mine.trackLen) * 100)) : 0) + '%' } as React.CSSProperties}
+              style={{ '--pct': (mine.trackLen > 0 ? Math.max(0, Math.min(100, (mine.trackSec / mine.trackLen) * 100)) : 0) + '%' } as CSSProperties}
               aria-label="Position in this track" aria-valuetext={spoken(mine.trackSec)} onChange={(e) => actions.seekInTrack(Number(e.target.value))} />
           ) : <div className="cdp-seek-empty" />}
           <div className="cdw-controls">
@@ -330,44 +282,43 @@ export default function CdPlayer() {
             <div className="cdp-keys" role="group" aria-label="Transport">
               <button className="cdp-key" onClick={actions.prev} disabled={!mine} aria-label="Previous track" title={keyHint('Previous track', 'P')} aria-keyshortcuts="p"><IconPrev /></button>
               <button className="cdp-key" onClick={() => actions.nudge(-10)} disabled={!mine} aria-label="Back 10 seconds" title={keyHint('Back 10 seconds', 'J')} aria-keyshortcuts="j"><IconRew /></button>
-              <button ref={playKey} className="cdp-key play" onClick={toggle} disabled={!mine} aria-label={playing && mine ? 'Pause' : 'Play'} title={keyHint('Play or pause', 'Space')} aria-keyshortcuts="Space">{playing && mine ? <IconPause /> : <IconPlay />}</button>
+              <button ref={playKey} className="cdp-key play" onClick={actions.toggle} disabled={!mine} aria-label={playing && mine ? 'Pause' : 'Play'} title={keyHint('Play or pause', 'Space')} aria-keyshortcuts="Space">{playing && mine ? <IconPause /> : <IconPlay />}</button>
               <button className="cdp-key" onClick={() => actions.nudge(10)} disabled={!mine} aria-label="Forward 10 seconds" title={keyHint('Forward 10 seconds', 'L')} aria-keyshortcuts="l"><IconFf /></button>
               <button className="cdp-key" onClick={actions.next} disabled={!mine} aria-label="Next track" title={keyHint('Next track', 'N')} aria-keyshortcuts="n"><IconNext /></button>
             </div>
             <div className="cdp-modes" role="group" aria-label="Play order and picture">
-              <button className={'cdp-mode' + (mine?.repeat !== 'off' && mine ? ' on' : '')} disabled={!mine} aria-label={`Repeat: ${mine?.repeat === 'one' ? 'this track' : mine?.repeat === 'all' ? 'the whole disc' : 'off'}`} title={keyHint('Repeat', 'R')}
-                onClick={() => mine && actions.setRepeat(({ off: 'all', all: 'one', one: 'off' } as Record<CdRepeat, CdRepeat>)[mine.repeat])}>Repeat{mine?.repeat === 'one' ? ' 1' : mine?.repeat === 'all' ? ' all' : ''}</button>
+              <button className={'cdp-mode' + (mine && mine.repeat !== 'off' ? ' on' : '')} disabled={!mine} aria-label={repeatLabel(mine?.repeat ?? 'off')} title={keyHint('Repeat', 'R')}
+                onClick={() => mine && actions.setRepeat(nextRepeat(mine.repeat))}>{repeatText(mine?.repeat ?? 'off')}</button>
               <button className={'cdp-mode' + (mine?.shuffle ? ' on' : '')} disabled={!mine} aria-pressed={!!mine?.shuffle} title={keyHint('Shuffle', 'H')} onClick={() => mine && actions.setShuffle(!mine.shuffle)}>Shuffle</button>
               <button className={'cdp-mode' + (editing || mine?.program ? ' on' : '')} disabled={!mine} aria-pressed={editing} title="Choose your own order" onClick={() => setEditing(!editing)}>Program</button>
               {mine?.track && mine.track.indexes.length > 0 && <>
                 <button className="cdp-mode" onClick={() => actions.nextIndex(-1)} aria-label="Previous index">Index −</button>
                 <button className="cdp-mode" onClick={() => actions.nextIndex(1)} aria-label="Next index">Index +</button>
               </>}
-              {vizAvailable && <button className={'cdp-mode' + (vizOn ? ' on' : '')} aria-pressed={vizOn} title={keyHint('Visualizer', 'V')} onClick={toggleViz}>Visualizer</button>}
               {disc.hasGraphics && <button className={'cdp-mode' + (showGraphics ? ' on' : '')} aria-pressed={showGraphics} onClick={() => setShowGraphics(!showGraphics)}>Pictures</button>}
             </div>
           </div>
         </footer>
       </section>
-      {disc.attribution && <p className="muted cdp-credit">{disc.attribution}{disc.releaseId && <> <a href={`https://musicbrainz.org/release/${disc.releaseId}`} target="_blank" rel="noreferrer">See this release</a>.</>}</p>}
-      <p className="muted cdp-keyhelp"><kbd>Space</kbd> play or pause, <kbd>N</kbd>/<kbd>P</kbd> next or previous, <kbd>J</kbd>/<kbd>L</kbd> back or forward 10 seconds, <kbd>S</kbd> stop, <kbd>R</kbd> repeat, <kbd>H</kbd> shuffle, {vizAvailable && <><kbd>V</kbd> visualizer, </>}<kbd>E</kbd> eject.</p>
-      <LegalNote kind="metadata" />
+      {disc.attribution && <p className="muted cdp-credit">{disc.attribution}{disc.releaseId && <> See this release on MusicBrainz: {disc.releaseId}.</>}</p>}
+      {!host.tv && <p className="muted cdp-keyhelp"><kbd>Space</kbd> play or pause, <kbd>N</kbd>/<kbd>P</kbd> next or previous, <kbd>J</kbd>/<kbd>L</kbd> back or forward 10 seconds, <kbd>S</kbd> stop, <kbd>R</kbd> repeat, <kbd>H</kbd> shuffle, <kbd>E</kbd> eject.</p>}
+      <p className="muted cdp-legal">Names and pictures of albums belong to their owners, and are shown to tell discs apart.</p>
       </div>
-      {identify && <IdentifyDialog disc={disc} onClose={() => setIdentify(false)} onApplied={(d) => { setDisc(d); actions.refresh(d); setIdentify(false) }} />}
+      {identify && <IdentifyDialog host={host} disc={disc} onClose={() => setIdentify(false)} onApplied={(d) => { setDisc(d); actions.refresh(d); setIdentify(false) }} />}
     </div>
   )
 }
 
-function Display({ disc, now, playing, timeMode, cycleTime, meterL, meterR }: { disc: CdDisc; now: CdNow | null; playing: boolean; timeMode: string; cycleTime: () => void; meterL: React.RefObject<HTMLElement | null>; meterR: React.RefObject<HTMLElement | null> }) {
+function runtime(sec: number) {
+  const m = Math.round(sec / 60)
+  return m >= 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : `${m} min`
+}
+
+function Display({ disc, now, playing, timeMode, cycleTime, meterL, meterR }: { disc: CdDisc; now: CdNow | null; playing: boolean; timeMode: TimeMode; cycleTime: () => void; meterL: RefObject<HTMLElement | null>; meterR: RefObject<HTMLElement | null> }) {
   const tracks = disc.tracks.filter((t) => t.audio)
   const idle = !now || now.stopped
-  const t = now?.track
-  const announcer = t && !idle ? `Track ${t.number}: ${t.title}${t.artist ? ` by ${t.artist}` : ''}` : ''
-  let tval = '', tlabel = ''
-  if (idle) { tval = clock(disc.durationSec); tlabel = 'TOTAL' }
-  else if (now && timeMode === 'remain') { tval = clock(-(now.trackLen - Math.max(0, now.trackSec))); tlabel = 'REMAIN' }
-  else if (now && timeMode === 'disc') { tval = clock(-Math.max(0, disc.durationSec - now.discSec)); tlabel = 'DISC LEFT' }
-  else if (now) { tval = clock(now.trackSec); tlabel = now.trackSec < 0 ? 'PREGAP' : 'ELAPSED' }
+  const t = now?.track ?? null
+  const time = timeDisplay(disc.durationSec, now, idle, timeMode)
   const trackNum = idle ? two(tracks.length) : t ? two(t.number) : '--'
   const flag = (on: unknown, text: string) => <span className={on ? 'on' : ''}>{text}</span>
   const mark = (n: number) => (now?.order ? now.order.includes(n) : true)
@@ -376,10 +327,10 @@ function Display({ disc, now, playing, timeMode, cycleTime, meterL, meterR }: { 
       <div className="cdp-lcd">
         <div className="d-cell"><small>{idle ? 'TRACKS' : 'TRACK'}</small><b aria-hidden="true">{trackNum}</b></div>
         <div className="d-cell"><small>INDEX</small><b aria-hidden="true">{idle || !now ? '--' : two(now.index)}</b></div>
-        <button className="d-cell d-time" onClick={cycleTime} aria-label={`Time: ${tlabel.toLowerCase()} ${spoken(idle ? disc.durationSec : now?.trackSec ?? 0)}. Change what it shows.`} title="Change what the time shows">
-          <small>{tlabel}</small><b>{tval}</b>
+        <button className="d-cell d-time" onClick={cycleTime} aria-label={`Time: ${time.label.toLowerCase()} ${spoken(time.spokenSec)}. Change what it shows.`} title="Change what the time shows">
+          <small>{time.label}</small><b>{time.value}</b>
         </button>
-        <div className="d-title" title={t?.title || disc.title}><span>{idle ? (now ? 'READY  ·  ' : 'LOADING  ·  ') + disc.title : (t?.title || '') + (t?.artist ? ` · ${t.artist}` : '')}</span></div>
+        <div className="d-title" title={t?.title || disc.title}><span>{displayTitle(disc.title, !!now, idle, t)}</span></div>
         <div className="d-cal" aria-hidden="true">
           {tracks.slice(0, 24).map((x) => <i key={x.number} className={(x.number === t?.number && !idle ? 'cur ' : '') + (mark(x.number) ? '' : 'off')}>{x.number}</i>)}
           {tracks.length > 24 && <i>+</i>}
@@ -395,11 +346,11 @@ function Display({ disc, now, playing, timeMode, cycleTime, meterL, meterR }: { 
           {flag(now?.format === 'aac', 'AAC')}
         </div>
         <div className="d-meter" aria-hidden="true">
-          <span>L</span><div><i ref={meterL as React.RefObject<HTMLElement>} /></div>
-          <span>R</span><div><i ref={meterR as React.RefObject<HTMLElement>} /></div>
+          <span>L</span><div><i ref={meterL as RefObject<HTMLElement>} /></div>
+          <span>R</span><div><i ref={meterR as RefObject<HTMLElement>} /></div>
         </div>
       </div>
-      <div className="sr-only" role="status" aria-live="polite">{announcer}</div>
+      <div className="sr-only" role="status" aria-live="polite">{announcement(t, idle)}</div>
     </div>
   )
 }
@@ -442,7 +393,7 @@ function ProgramBar({ program, disc, onChange, onDone }: { program: number[] | n
   return (
     <div className="cdp-program" role="group" aria-label="Program">
       <p className="muted">{program?.length ? 'Plays in this order, without gaps between neighbouring tracks of the disc.' : 'Add tracks with the plus buttons below to choose your own order.'}</p>
-      {!!program?.length && <ol>{program.map((n, i) => <li key={i}><span>{two(n)} {name(n)}</span><button className="ibtn" onClick={() => onChange(program.filter((_, j) => j !== i))} aria-label={`Remove ${name(n)} from the program`}><IconClose /></button></li>)}</ol>}
+      {!!program?.length && <ol>{program.map((n, i) => <li key={i}><span>{two(n)} {name(n)}</span><button className="ibtn" onClick={() => onChange(programRemove(program, i))} aria-label={`Remove ${name(n)} from the program`}><IconClose /></button></li>)}</ol>}
       <div className="cdp-actions">
         <button className="btn ghost sm" onClick={() => onChange(null)} disabled={!program?.length}><IconTrash /> Clear</button>
         <button className="btn sm" onClick={onDone}>Done</button>
@@ -451,14 +402,14 @@ function ProgramBar({ program, disc, onChange, onDone }: { program: number[] | n
   )
 }
 
-function Details({ disc, now, actions }: { disc: CdDisc; now: CdNow | null; actions: { setQuality: (q: 'auto' | 'lossless' | 'compressed') => void } }) {
+function Details({ disc, now, actions, canCompress }: { disc: CdDisc; now: CdNow | null; actions: CdActions; canCompress: boolean }) {
   const facts: [string, string][] = [
     ['Image', `${disc.format.toUpperCase()}${disc.sizeBytes ? `, ${(disc.sizeBytes / 1048576).toFixed(0)} MB` : ''}`],
     ['Length', `${clock(disc.durationSec)} (${(disc.samples * 4 / 1048576).toFixed(0)} MB of CD audio)`],
     ['Sessions', String(disc.sessions)],
     ['Disc ID', disc.discId],
     ...(disc.cddbId ? [['CDDB ID', disc.cddbId] as [string, string]] : []),
-    ['Names from', { musicbrainz: 'MusicBrainz', sheet: 'the disc’s own text', sidecar: 'a saved file beside the image', file: 'the file’s name' }[disc.source || 'file'] || disc.source || ''],
+    ['Names from', ({ musicbrainz: 'MusicBrainz', sheet: 'the disc’s own text', sidecar: 'a saved file beside the image', file: 'the file’s name' } as Record<string, string>)[disc.source || 'file'] || disc.source || ''],
     ['Now sending', now ? { flac: 'FLAC: lossless', wav: 'WAV: lossless, uncompressed', aac: 'AAC: compressed' }[now.format] : '—'],
   ]
   return (
@@ -466,10 +417,10 @@ function Details({ disc, now, actions }: { disc: CdDisc; now: CdNow | null; acti
       <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {now && (
         <label className="cdp-q">Sound quality{' '}
-          <select className="select sm" value={now.quality} onChange={(e) => actions.setQuality(e.target.value as 'auto')}>
+          <select className="select sm" value={now.quality} onChange={(e) => actions.setQuality(e.target.value as CdQuality)}>
             <option value="auto">Automatic: lossless, compressed if the connection struggles</option>
             <option value="lossless">Always lossless</option>
-            {disc.formats.includes('aac') && <option value="compressed">Always compressed, to save data</option>}
+            {canCompress && <option value="compressed">Always compressed, to save data</option>}
           </select>
         </label>
       )}
@@ -478,23 +429,36 @@ function Details({ disc, now, actions }: { disc: CdDisc; now: CdNow | null; acti
   )
 }
 
-type Match = { releaseId: string; title: string; artist: string; date?: string; country?: string; barcode?: string; label?: string; disc: number; discs: number; exact: boolean; hasCover: boolean; tracks: { number: number; title: string; artist?: string }[]; url: string; group?: string }
+function Cover({ host, disc, m }: { host: Host; disc: CdDisc; m: Match }) {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    let live = true
+    if (m.hasCover) host.cover(disc.id, m.releaseId).then((u) => { if (live) setUrl(u) }, () => {})
+    return () => { live = false }
+  }, [host, disc.id, m.releaseId, m.hasCover])
+  return <div className="cdp-thumb">{url ? <img src={url} alt="" loading="lazy" onError={() => setUrl('')} /> : <IconDisc />}</div>
+}
 
-function IdentifyDialog({ disc, onClose, onApplied }: { disc: CdDisc; onClose: () => void; onApplied: (d: CdDisc) => void }) {
+function IdentifyDialog({ host, disc, onClose, onApplied }: { host: Host; disc: CdDisc; onClose: () => void; onApplied: (d: CdDisc) => void }) {
   const [matches, setMatches] = useState<Match[] | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
   const [open, setOpen] = useState('')
   useEffect(() => {
-    api.get<{ matches: Match[] }>(`/modules/wittycd/cds/${disc.id}/matches`).then((r) => setMatches(r.matches)).catch((e) => { setMatches([]); setError(e.message) })
-  }, [disc.id])
+    host.matches(disc.id).then(setMatches).catch((e: unknown) => { setMatches([]); setError(e instanceof Error ? e.message : 'MusicBrainz couldn’t be asked just now') })
+  }, [host, disc.id])
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [onClose])
   const choose = async (releaseId: string) => {
     setBusy(releaseId || 'reset')
     try {
-      onApplied(await api.post<CdDisc>(`/modules/wittycd/cds/${disc.id}/identify`, { releaseId }))
-      toast(releaseId ? 'Album updated' : 'Back to the disc’s own names')
+      onApplied(await host.identify(disc.id, releaseId))
+      host.toast(releaseId ? 'Album updated' : 'Back to the disc’s own names')
     } catch (e) {
-      setError((e as Error).message)
+      setError(e instanceof Error ? e.message : 'That didn’t work')
       setBusy('')
     }
   }
@@ -512,7 +476,7 @@ function IdentifyDialog({ disc, onClose, onApplied }: { disc: CdDisc; onClose: (
             {matches.map((m) => (
               <li key={m.releaseId}>
                 <div className="cdp-match">
-                  <div className="cdp-thumb">{m.hasCover ? <img src={mediaUrl(`/api/cd-covers/${m.releaseId}`)} alt="" loading="lazy" /> : <IconDisc />}</div>
+                  <Cover host={host} disc={disc} m={m} />
                   <div className="cdp-mt">
                     <b>{m.title}</b>
                     <span>{m.artist}</span>
@@ -527,13 +491,13 @@ function IdentifyDialog({ disc, onClose, onApplied }: { disc: CdDisc; onClose: (
             ))}
           </ul>
         )}
-        <LegalNote kind="webResults" />
+        <p className="muted cdp-legal">Results come from a public database on the web, and may be wrong.</p>
         <div className="cdp-actions">
           {disc.lookup === 'matched' && <button className="btn ghost sm" disabled={!!busy} onClick={() => choose('')}>Use the disc’s own names</button>}
-          <span className="muted cdp-credit">Album data from <a href="https://musicbrainz.org" target="_blank" rel="noreferrer">MusicBrainz</a> (CC0). Covers from the <a href="https://coverartarchive.org" target="_blank" rel="noreferrer">Cover Art Archive</a>.</span>
+          {/* A view's frame can't open other sites, so the credit names them without links. */}
+          <span className="muted cdp-credit">Album data from MusicBrainz (CC0). Covers from the Cover Art Archive.</span>
         </div>
       </div>
     </div>
   )
 }
-

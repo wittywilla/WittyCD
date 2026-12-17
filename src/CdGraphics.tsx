@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 WittyWilla and contributors
 import { useEffect, useRef } from 'react'
-import { mediaUrl } from '@wms/app/api'
-import type { CdDisc, CdNow } from './cdEngine'
+import type { CdDisc } from './engine.ts'
+import type { Host } from './host.ts'
+import type { CdNow } from './player.ts'
 
 // CD+G: the pictures on a karaoke disc. 300 packets a second, each drawing a tile
 // or changing the palette. The screen is 300 by 216, and only ever redrawn while
@@ -54,7 +55,7 @@ class Screen {
   }
 }
 
-export function CdGraphics({ disc, now, el }: { disc: CdDisc; now: CdNow; el: HTMLAudioElement | null }) {
+export function CdGraphics({ host, disc, now, el }: { host: Host; disc: CdDisc; now: CdNow; el: HTMLAudioElement | null }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const state = useRef({ track: 0, data: null as Uint8Array | null, from: 0, done: 0, screen: new Screen(), hasDrawn: false })
   const number = now.track?.number ?? 0
@@ -67,11 +68,12 @@ export function CdGraphics({ disc, now, el }: { disc: CdDisc; now: CdNow; el: HT
     s.track = number; s.data = null; s.from = t.pregap; s.done = 0; s.screen = new Screen(); s.hasDrawn = false
     const sectors = Math.min(45000, t.end - t.pregap)
     let live = true
-    fetch(mediaUrl(`/api/cd/${disc.id}/graphics?from=${t.pregap}&sectors=${sectors}`), { credentials: 'include' }).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => {
-      if (live && b && s.track === number) s.data = new Uint8Array(b)
+    // Through the bridge, as base64 in JSON: a view's frame can't fetch anything itself.
+    host.graphics(disc.id, t.pregap, sectors).then((b) => {
+      if (live && b.length && s.track === number) s.data = b
     }).catch(() => {})
     return () => { live = false }
-  }, [disc.id, disc.tracks, number])
+  }, [host, disc.id, disc.tracks, number])
 
   // Catch up with the music. Going backwards plays the packets again from the top,
   // which is how the picture is rebuilt: a tile alone doesn't know what's behind it.
