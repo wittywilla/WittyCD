@@ -175,12 +175,11 @@ drives it in a headless browser with a made-up host (muted).
 **Open PRs:**
 
 - wittywilla/WittyCD#44 (`rust-0.10` into `testing`)
-- wittywilla/WittyMediaServer#1132 (`parity/wittycd-transcode` into `rust-server-0.10`): marks CD-034, CD-035 and BIM-238 done.
-- wittywilla/WittyMediaServer#1115 (the other parity rows) is merged.
+- wittywilla/WittyMediaServer#1115 and #1132 (all parity rows) are merged.
 
 **Next:**
 
-1. Check that CI is green on #44 and #1132.
+1. Check that CI is green on #44.
 2. When the SDK ships `witty.media` and `extends.players[].stream`:
    - Pin to the new commit.
    - Add `"stream": "cdStream"` to `extends.players[0]` in `witty.json`.
