@@ -371,10 +371,7 @@ fn fixed_predict(x: &mut [i32], order: usize) {
         }
         3 => {
             for i in 3..x.len() {
-                let p = x[i - 1]
-                    .wrapping_mul(3)
-                    .wrapping_sub(x[i - 2].wrapping_mul(3))
-                    .wrapping_add(x[i - 3]);
+                let p = x[i - 1].wrapping_mul(3).wrapping_sub(x[i - 2].wrapping_mul(3)).wrapping_add(x[i - 3]);
                 x[i] = x[i].wrapping_add(p);
             }
         }
@@ -547,9 +544,7 @@ impl Core {
                 }
                 let mut b = [0u8; 34];
                 if let Err(e) = read_full(&self.r, &mut b, pos) {
-                    return Err(Error::other(format!(
-                        "this FLAC file's description of itself can't be read: {e}"
-                    )));
+                    return Err(Error::other(format!("this FLAC file's description of itself can't be read: {e}")));
                 }
                 min_block = usize::from(u16::from_be_bytes([b[0], b[1]]));
                 max_block = usize::from(u16::from_be_bytes([b[2], b[3]]));
@@ -600,10 +595,10 @@ impl Core {
             if sample == u64::MAX || sample > MAX_SAMPLES as u64 || off >= self.size as u64 {
                 continue;
             }
-            if let Some(last) = out.last() {
-                if sample as i64 <= last.sample || off as i64 <= last.off {
-                    continue;
-                }
+            if let Some(last) = out.last()
+                && (sample as i64 <= last.sample || off as i64 <= last.off)
+            {
+                continue;
             }
             out.push(FlacPoint { sample: sample as i64, off: off as i64, checked: false });
         }
@@ -652,8 +647,7 @@ impl Core {
             for &p in seek {
                 let p = FlacPoint { sample: p.sample - self.base, off: p.off + self.first, checked: false };
                 let last = self.points[self.points.len() - 1];
-                if p.sample > last.sample && p.off > last.off && p.off < self.size && self.points.len() < FLAC_MAX_POINTS
-                {
+                if p.sample > last.sample && p.off > last.off && p.off < self.size && self.points.len() < FLAC_MAX_POINTS {
                     self.points.push(p);
                 }
             }
@@ -772,10 +766,10 @@ impl Core {
             let blen = b.len();
             let res = decode_flac_frame(b, &mut self.sc);
             if !matches!(res, Err(FrameError::Short)) {
-                if let Ok((_, n)) = res {
-                    if n + n / 2 > self.hint {
-                        self.hint = (n + n / 2).min(FLAC_MAX_FRAME);
-                    }
+                if let Ok((_, n)) = res
+                    && n + n / 2 > self.hint
+                {
+                    self.hint = (n + n / 2).min(FLAC_MAX_FRAME);
                 }
                 return res;
             }
@@ -798,13 +792,7 @@ impl Core {
             return None;
         }
         let res = self.decode_at(off);
-        let mut f = FlacSpot {
-            sample,
-            blocks: h.blocks,
-            off,
-            end: off + res.map_or(0, |(_, n)| n as i64),
-            silent: false,
-        };
+        let mut f = FlacSpot { sample, blocks: h.blocks, off, end: off + res.map_or(0, |(_, n)| n as i64), silent: false };
         if res.is_err() {
             // Damage can lead the decoder past the frame's real end, so the next frame is looked
             // for from just after this one's header.
@@ -864,12 +852,11 @@ impl Core {
     /// Otherwise it is searched for.
     fn next(&mut self, f: FlacSpot) -> Option<FlacSpot> {
         let after = f.sample + f.blocks as i64;
-        if !f.silent {
-            if let Some(n) = self.spot_at(f.end) {
-                if n.sample == after {
-                    return Some(n);
-                }
-            }
+        if !f.silent
+            && let Some(n) = self.spot_at(f.end)
+            && n.sample == after
+        {
+            return Some(n);
         }
         self.find_frame(f.end, self.size.min(f.end + FLAC_SCAN_LIMIT), f.sample + 1)
     }

@@ -106,8 +106,7 @@ impl FlacEncoder {
         let (mc, mo) = fixed_cost(&self.m[..n]);
         let (sc, so) = fixed_cost(&self.s[..n]);
         // Channel assignment: which two of the four are cheapest.
-        let (mut assign, mut a, mut ao, mut ab, mut b, mut bo, mut bb) =
-            (1u64, &self.l, lo, 16u32, &self.r, ro, 16u32);
+        let (mut assign, mut a, mut ao, mut ab, mut b, mut bo, mut bb) = (1u64, &self.l, lo, 16u32, &self.r, ro, 16u32);
         let mut best = lc + rc;
         if lc + sc < best {
             best = lc + sc;
@@ -281,7 +280,7 @@ fn zigzag(v: i32) -> u64 {
 /// Codes the residual in up to 16 partitions, choosing how many by what they would cost.
 fn rice(w: &mut BitWriter, res: &[i32], block: usize, order: usize) {
     const MAX_P: u32 = 4;
-    let part_ok = |p: u32| block % (1 << p) == 0 && (block >> p) > order;
+    let part_ok = |p: u32| block.is_multiple_of(1 << p) && (block >> p) > order;
     // Sums over the smallest partitions, added up for the larger ones.
     let mut sums = [0u64; 1 << MAX_P];
     let mut top = 0u32;

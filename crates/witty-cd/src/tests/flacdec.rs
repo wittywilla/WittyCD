@@ -207,15 +207,7 @@ FILE \"Album.flac\" WAVE
     let want = [(0, 0, 450), (450, 600, 1125), (1125, 1125, 1500)];
     for (i, w) in want.iter().enumerate() {
         let tr = &d.tracks[i];
-        assert!(
-            (tr.pregap, tr.start, tr.end) == *w,
-            "track {} = ({}, {}, {}), want {:?}",
-            i + 1,
-            tr.pregap,
-            tr.start,
-            tr.end,
-            w
-        );
+        assert!((tr.pregap, tr.start, tr.end) == *w, "track {} = ({}, {}, {}), want {:?}", i + 1, tr.pregap, tr.start, tr.end, w);
     }
     assert!(d.warnings.is_empty(), "warnings: {:?}", d.warnings);
     let s = Stream::new(d.clone(), None, 1, false).unwrap();
@@ -620,9 +612,7 @@ impl FrameBuilder {
                 for _ in 0..ORDER - 1 {
                     self.w.put(0, 15);
                 }
-                let r: Vec<i32> = (ORDER..x.len())
-                    .map(|i| x[i] - ((((1i64 << 14) - 1) * i64::from(x[i - 1])) >> 14) as i32)
-                    .collect();
+                let r: Vec<i32> = (ORDER..x.len()).map(|i| x[i] - ((((1i64 << 14) - 1) * i64::from(x[i - 1])) >> 14) as i32).collect();
                 self.w.put(0, 2);
                 self.w.put(0, 4);
                 self.w.put(9, 4);
@@ -693,9 +683,7 @@ fn flac_every_kind_of_subframe() {
         }
     };
     let mut f = FrameBuilder::default();
-    for kind in
-        ["verbatim", "fixed0", "fixed1", "fixed2", "fixed3", "fixed4", "rice2", "escape", "escape2", "partitions", "lpc", "lpc32"]
-    {
+    for kind in ["verbatim", "fixed0", "fixed1", "fixed2", "fixed3", "fixed4", "rice2", "escape", "escape2", "partitions", "lpc", "lpc32"] {
         f.start(0, 10, 1, 0, BLOCKS); // 1024 by its code, left and right apart
         f.subframe(kind, &l, 16);
         f.subframe(kind, &r, 16);
@@ -849,11 +837,7 @@ fn flac_from_real_encoders() {
         }
         let b = std::fs::read(p).unwrap();
         let (r, n) = open_flac(Arc::new(b.clone()), b.len() as i64).unwrap_or_else(|e| panic!("{name}: {e}"));
-        assert!(
-            n == pcm.len() as i64 && read_all(&*r, n) == pcm,
-            "{name}: length {n} of {}, or the samples differ",
-            pcm.len()
-        );
+        assert!(n == pcm.len() as i64 && read_all(&*r, n) == pcm, "{name}: length {n} of {}, or the samples differ", pcm.len());
         let (r, _) = open_flac(Arc::new(b.clone()), b.len() as i64).unwrap();
         let mut rnd = Rng::new(15, 16);
         let mut got = vec![0u8; 9000];
