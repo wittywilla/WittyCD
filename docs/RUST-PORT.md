@@ -211,10 +211,18 @@ app's own player, and with it come the app's visualizer (the V key and button, w
 play-on button. Until then the rows stay `partial` with that note. Decided 2026-12-17 with the disc
 modules' coordinator, for the owner's rule that nothing goes missing.
 
-## Decision: TLS from pure Rust
+## Decision: TLS with ring, through the host's egress proxy
 
-The album lookups' HTTPS client (`ureq`) uses rustls with the pure-Rust `rustls-rustcrypto` provider, not
-rustls's default `aws-lc-rs`. Why: `aws-lc-sys` needs a C compiler for each target, and Linux CI's musl
-release build had none (`x86_64-linux-musl-gcc`). The module now builds no C code at all, so it
-cross-builds for every system. The SDK has no HTTP client to share. If the host ever offers a fetch
-capability, the lookups should move to it.
+The album lookups' HTTPS client (`ureq`) uses rustls with the `ring` provider: it is the smallest, which
+suits low-end machines. rustls's default `aws-lc-rs` is larger and needs more of a C toolchain. ring compiles
+a little C, so the SDK's module CI installs `musl-gcc` for the static Linux packages (WittyModule
+sdk/witty-0.10 at 8e7d00d, which `ci.yml` pins).
+
+The lookups never dial out themselves. Every request goes through the host's egress proxy, which the host
+gives the process as `HTTPS_PROXY`. A sandbox without a network leads that address to a local socket, and
+the proxy allows only the hosts in `witty.json`'s `network` permission. There is no host fetch, and none is
+planned.
+
+rustls marks its ring provider deprecated because it lacks post-quantum key exchange. That is accepted
+here: ring is the low-end choice, and a lookup carries only a disc's table of contents. Revisit if ring
+gains post-quantum key exchange or if the SDK settles on another provider.
