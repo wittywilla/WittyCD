@@ -8,8 +8,8 @@
 //! in the file before its index 1.
 
 use crate::{
-    Disc, Error, ErrorKind, Extent, FRAMES_PER_SECOND, Index, MAX_INDEXES, MAX_SECTORS, MAX_SHEET, MAX_TRACKS, Result,
-    SECTOR_BYTES, Text, Track,
+    Disc, Error, ErrorKind, Extent, FRAMES_PER_SECOND, Index, MAX_INDEXES, MAX_SECTORS, MAX_SHEET, MAX_TRACKS, Result, SECTOR_BYTES, Text,
+    Track,
     cdtext::{printable, sheet_text},
     disc::{base_name, dir_of, first_existing, quote, with_ext},
     fs::Fs,
@@ -496,4 +496,3 @@ impl Disc {
         }
     }
 }
-

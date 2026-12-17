@@ -153,9 +153,32 @@ impl XorShift {
 
 /// Words worth splicing into a sheet or a pack: what the parsers look for.
 const DICTIONARY: &[&[u8]] = &[
-    b"FILE ", b"TRACK ", b"INDEX ", b"AUDIO", b"MODE1/2352", b"CDG", b"PREGAP ", b"POSTGAP ", b"FLAGS PRE", b"REM SESSION ",
-    b"00:00:00", b"99:59:74", b"\"", b"\n", b"\r\n", b" ", b":", b"01", b"99", b"-1", b"\xff\xfe", b"\x00", b"\t", b"\x80",
-    b"\x8f", b"\x8e",
+    b"FILE ",
+    b"TRACK ",
+    b"INDEX ",
+    b"AUDIO",
+    b"MODE1/2352",
+    b"CDG",
+    b"PREGAP ",
+    b"POSTGAP ",
+    b"FLAGS PRE",
+    b"REM SESSION ",
+    b"00:00:00",
+    b"99:59:74",
+    b"\"",
+    b"\n",
+    b"\r\n",
+    b" ",
+    b":",
+    b"01",
+    b"99",
+    b"-1",
+    b"\xff\xfe",
+    b"\x00",
+    b"\t",
+    b"\x80",
+    b"\x8f",
+    b"\x8e",
 ];
 
 /// One fuzz input: a seed changed in a few places.

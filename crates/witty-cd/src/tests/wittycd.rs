@@ -194,7 +194,12 @@ fn hidden_track() {
         b"FILE \"h.bin\" BINARY\nTRACK 01 AUDIO\nINDEX 00 00:00:00\nINDEX 01 00:05:00\nTRACK 02 AUDIO\nINDEX 01 00:10:00\n",
     );
     let d = open_arc(&cue);
-    assert!(d.hidden_track && d.tracks[0].pregap == 0 && d.tracks[0].start == 375, "hidden = {}, track 1 = {:?}", d.hidden_track, d.tracks[0]);
+    assert!(
+        d.hidden_track && d.tracks[0].pregap == 0 && d.tracks[0].start == 375,
+        "hidden = {}, track 1 = {:?}",
+        d.hidden_track,
+        d.tracks[0]
+    );
     let s = Stream::new(d, Some(&[HIDDEN_TRACK_NUMBER]), 1, false).unwrap();
     assert_eq!(s.samples(), 375 * SECTOR_SAMPLES);
     // The same layout with a silent pregap is no hidden track.
@@ -356,12 +361,13 @@ fn cue_text_encodings() {
 fn cd_text_file() {
     let dir = tempfile::tempdir().unwrap();
     write(dir.path(), "x.bin", &tone(0, 800, 440.0));
-    let packs =
-        [make_packs(0x80, &["Long Disc Title Over Packs", "First Song", "Second Song"]), make_packs(0x81, &["An Artist", "\t", "Other Artist"])]
-            .concat();
+    let packs = [
+        make_packs(0x80, &["Long Disc Title Over Packs", "First Song", "Second Song"]),
+        make_packs(0x81, &["An Artist", "\t", "Other Artist"]),
+    ]
+    .concat();
     write(dir.path(), "x.cdt", &packs);
-    let cue =
-        write(dir.path(), "x.cue", b"FILE \"x.bin\" BINARY\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nTRACK 02 AUDIO\nINDEX 01 00:05:00\n");
+    let cue = write(dir.path(), "x.cue", b"FILE \"x.bin\" BINARY\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nTRACK 02 AUDIO\nINDEX 01 00:05:00\n");
     let d = open(&cue).unwrap();
     assert!(d.text.title == "Long Disc Title Over Packs" && d.text.performer == "An Artist", "disc text = {:?}", d.text);
     assert!(d.tracks[0].text.title == "First Song" && d.tracks[1].text.title == "Second Song", "tracks = {:?}", d.tracks);
@@ -451,9 +457,14 @@ fn sheet_files_per_track_compressed_audio_is_songs() {
     write(dir.path(), "01.flac", b"fLaC");
     write(dir.path(), "02.flac", b"fLaC");
     let fs = StdFs;
-    let songs = write(dir.path(), "songs.cue", b"FILE \"01.flac\" WAVE\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nFILE \"02.flac\" WAVE\nTRACK 02 AUDIO\nINDEX 01 00:00:00\n");
+    let songs = write(
+        dir.path(),
+        "songs.cue",
+        b"FILE \"01.flac\" WAVE\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nFILE \"02.flac\" WAVE\nTRACK 02 AUDIO\nINDEX 01 00:00:00\n",
+    );
     assert_eq!(sheet_files(&fs, &songs), (Vec::new(), false), "per-track FLAC is songs");
-    let whole = write(dir.path(), "whole.cue", b"FILE \"01.flac\" WAVE\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nTRACK 02 AUDIO\nINDEX 01 01:00:00\n");
+    let whole =
+        write(dir.path(), "whole.cue", b"FILE \"01.flac\" WAVE\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nTRACK 02 AUDIO\nINDEX 01 01:00:00\n");
     assert_eq!(sheet_files(&fs, &whole), (vec![dir.path().join("01.flac")], true), "one FLAC for the disc is an image");
     let missing = write(dir.path(), "gone.cue", b"FILE \"gone.bin\" BINARY\nTRACK 01 AUDIO\nINDEX 01 00:00:00\n");
     assert_eq!(sheet_files(&fs, &missing), (Vec::new(), true), "missing files still make an image");

@@ -29,11 +29,7 @@ pub struct Toc {
 
 /// Go's `%0*X`: upper-case hex, zero-padded to `width` with any sign counted in it.
 fn hex(v: i64, width: usize) -> String {
-    if v < 0 {
-        format!("-{:0w$X}", v.unsigned_abs(), w = width.saturating_sub(1))
-    } else {
-        format!("{v:0width$X}")
-    }
+    if v < 0 { format!("-{:0w$X}", v.unsigned_abs(), w = width.saturating_sub(1)) } else { format!("{v:0width$X}") }
 }
 
 impl Toc {

@@ -7,8 +7,7 @@
 //! beside itself, and a damaged image gives a smaller disc or a clear error, never a crash.
 
 use crate::{
-    Disc, Error, ErrorKind, Extent, FRAMES_PER_SECOND, MAX_INDEXES, MAX_SECTORS, MAX_TRACKS, Result, SECTOR_BYTES, Text, Track,
-    Warning,
+    Disc, Error, ErrorKind, Extent, FRAMES_PER_SECOND, MAX_INDEXES, MAX_SECTORS, MAX_TRACKS, Result, SECTOR_BYTES, Text, Track, Warning,
     fs::{Fs, Src},
 };
 use std::{

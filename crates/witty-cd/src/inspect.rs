@@ -72,8 +72,7 @@ impl Disc {
         if be * 6.0 < le && self.flip_undeclared(true) {
             self.warn(
                 "byte-order",
-                "This image's audio is stored big-endian, though its sheet doesn't say so. It is being played the right way round."
-                    .into(),
+                "This image's audio is stored big-endian, though its sheet doesn't say so. It is being played the right way round.".into(),
             );
         } else if le * 6.0 < be && self.flip_undeclared(false) {
             self.warn(

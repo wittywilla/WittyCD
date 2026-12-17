@@ -358,9 +358,10 @@ impl Disc {
             }
             // The engine reads WAV, AIFF and FLAC itself. Its host turns anything else into FLAC,
             // and it's read as that. Never a chain: the answer must be FLAC.
-            let flac = self.fs.foreign_audio(path).map_err(|e| {
-                Error::wrap(ErrorKind::Unsupported, format!("its audio is in a {kind} file that can't be read: {e}"))
-            })?;
+            let flac = self
+                .fs
+                .foreign_audio(path)
+                .map_err(|e| Error::wrap(ErrorKind::Unsupported, format!("its audio is in a {kind} file that can't be read: {e}")))?;
             if !ext_of(&flac).eq_ignore_ascii_case(".flac") {
                 return Err(Error::wrap(ErrorKind::Unsupported, format!("its audio is in a {kind} file")));
             }
