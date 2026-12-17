@@ -10,3 +10,4 @@ mod audit;
 mod foreign;
 mod fuzz;
 mod wittycd;
+mod flacdec;
