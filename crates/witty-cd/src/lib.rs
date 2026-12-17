@@ -30,8 +30,8 @@
 mod bits;
 mod ccd;
 mod cdtext;
-mod check;
 mod chd;
+mod check;
 mod cue;
 mod disc;
 mod discid;

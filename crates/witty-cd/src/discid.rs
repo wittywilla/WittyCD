@@ -9,12 +9,25 @@ use serde::Serialize;
 /// The table of contents an audio player reads, lead-in included in every offset.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Toc { pub first: i64, pub last: i64, pub lead_out: i64, pub offsets: Vec<i64> }
+pub struct Toc {
+    pub first: i64,
+    pub last: i64,
+    pub lead_out: i64,
+    pub offsets: Vec<i64>,
+}
 impl Toc {
-    pub fn music_brainz_id(&self) -> String { todo!() }
-    pub fn lookup_string(&self) -> String { todo!() }
-    pub fn cddb_id(&self) -> String { todo!() }
+    pub fn music_brainz_id(&self) -> String {
+        todo!()
+    }
+    pub fn lookup_string(&self) -> String {
+        todo!()
+    }
+    pub fn cddb_id(&self) -> String {
+        todo!()
+    }
 }
 impl Disc {
-    pub fn toc(&self) -> Toc { todo!() }
+    pub fn toc(&self) -> Toc {
+        todo!()
+    }
 }

@@ -5,3 +5,8 @@
 #![allow(clippy::all)]
 
 pub(crate) mod util;
+
+mod ccd;
+mod fuzz_formats;
+mod nrg;
+mod tocfile;

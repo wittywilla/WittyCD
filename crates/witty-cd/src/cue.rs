@@ -7,16 +7,26 @@ use crate::{Disc, Result, fs::Fs};
 use std::path::{Path, PathBuf};
 
 /// MM:SS:FF to sectors.
-pub(crate) fn parse_msf(s: &str) -> Option<i64> { todo!() }
+pub(crate) fn parse_msf(s: &str) -> Option<i64> {
+    todo!()
+}
 /// A sheet's bytes, refused when it isn't a file or is far too large.
-pub(crate) fn read_sheet(fs: &dyn Fs, path: &Path) -> Result<Vec<u8>> { todo!() }
+pub(crate) fn read_sheet(fs: &dyn Fs, path: &Path) -> Result<Vec<u8>> {
+    todo!()
+}
 /// Upper case first letter, the rest lower.
-pub(crate) fn capitalize(s: &str) -> String { todo!() }
+pub(crate) fn capitalize(s: &str) -> String {
+    todo!()
+}
 /// The audio file named like the sheet, if there is one.
-pub(crate) fn same_name_audio(fs: &dyn Fs, sheet: &Path) -> Option<PathBuf> { todo!() }
+pub(crate) fn same_name_audio(fs: &dyn Fs, sheet: &Path) -> Option<PathBuf> {
+    todo!()
+}
 
 impl Disc {
-    pub(crate) fn read_cue(&mut self, path: &Path) -> Result<()> { todo!() }
+    pub(crate) fn read_cue(&mut self, path: &Path) -> Result<()> {
+        todo!()
+    }
 }
 
 /// One FILE of a sheet: its audio and segments. CORE defines its fields.

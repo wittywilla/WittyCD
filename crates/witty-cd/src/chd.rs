@@ -7,5 +7,7 @@ use crate::{Disc, Result};
 use std::path::Path;
 
 impl Disc {
-    pub(crate) fn read_chd(&mut self, path: &Path) -> Result<()> { todo!() }
+    pub(crate) fn read_chd(&mut self, path: &Path) -> Result<()> {
+        todo!()
+    }
 }

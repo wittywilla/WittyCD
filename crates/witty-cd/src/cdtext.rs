@@ -7,11 +7,19 @@ use crate::Disc;
 
 impl Disc {
     /// Reads CD-TEXT packs; says how many were used.
-    pub(crate) fn parse_cd_text(&mut self, b: &[u8]) -> usize { todo!() }
+    pub(crate) fn parse_cd_text(&mut self, b: &[u8]) -> usize {
+        todo!()
+    }
 }
 /// A sheet's bytes as text: BOM, else UTF-8, else Windows Western.
-pub(crate) fn sheet_text(b: &[u8]) -> String { todo!() }
+pub(crate) fn sheet_text(b: &[u8]) -> String {
+    todo!()
+}
 /// Control characters dropped, space trimmed.
-pub(crate) fn printable(s: &str) -> String { todo!() }
+pub(crate) fn printable(s: &str) -> String {
+    todo!()
+}
 /// CRC-16/CCITT as CD-TEXT packs carry it.
-pub(crate) fn crc_ccitt(b: &[u8]) -> u16 { todo!() }
+pub(crate) fn crc_ccitt(b: &[u8]) -> u16 {
+    todo!()
+}
