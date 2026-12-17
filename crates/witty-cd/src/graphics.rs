@@ -75,6 +75,7 @@ impl Disc {
 
     /// Looks for CD+G in audio sectors that keep their subcode (stride 2448), for the images that
     /// aren't cue sheets.
+    #[allow(dead_code)] // the toc and nrg readers call it
     pub(crate) fn graphics_in_sectors(&mut self) {
         if self.sub.is_some() {
             return;

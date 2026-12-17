@@ -106,6 +106,7 @@ pub(crate) fn resolve_beside(fs: &dyn Fs, dir: &Path, name: &str) -> Result<Path
 
 /// [`resolve_beside`] for a file that is about to be opened. Only a plain file will do, as opening
 /// a pipe a sheet happens to name would wait forever.
+#[allow(dead_code)] // the toc and ccd readers call it
 pub(crate) fn plain_file_beside(fs: &dyn Fs, dir: &Path, name: &str) -> Result<PathBuf> {
     let p = resolve_beside(fs, dir, name)?;
     let meta = fs.stat(&p)?;

@@ -20,11 +20,10 @@ const INSPECT_WINDOWS: i64 = 12;
 /// How many sectors each look takes.
 const INSPECT_SECTORS: i64 = 16;
 
-/// One look at the audio: how rough it is read each way round, and how loud.
+/// One look at the audio: how rough it is read each way round.
 struct Look {
     le: f64,
     be: f64,
-    level: f64,
 }
 
 impl Disc {
@@ -59,7 +58,7 @@ impl Disc {
             if level == 0.0 {
                 continue;
             }
-            looks.push(Look { le, be, level });
+            looks.push(Look { le, be });
             if has_dts_sync(&buf) {
                 dts += 1;
             }
