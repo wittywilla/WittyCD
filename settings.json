@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WittyCD",
+  "type": "object",
+  "properties": {
+    "quality": {
+      "type": "string",
+      "title": "Sound quality",
+      "description": "Automatic is lossless, and compressed when the connection struggles. Always compressed saves data, where the server can make it.",
+      "enum": ["auto", "lossless", "compressed"],
+      "default": "auto",
+      "x-witty-scope": "person"
+    },
+    "insertEffect": {
+      "type": "boolean",
+      "title": "The disc goes in with an animation",
+      "default": true,
+      "x-witty-scope": "person"
+    },
+    "insertSound": {
+      "type": "boolean",
+      "title": "And with the drive's sound",
+      "default": true,
+      "x-witty-scope": "person"
+    }
+  },
+  "additionalProperties": false
+}

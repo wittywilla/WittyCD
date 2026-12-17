@@ -1,0 +1,157 @@
+{
+  "$schema": "https://schemas.wittymediaserver.com/module/7/manifest.json",
+  "id": "wittycd",
+  "name": "WittyCD",
+  "version": "0.5.0",
+  "publisher": "wittywilla",
+  "license": "AGPL-3.0-or-later",
+  "repo": "wittywilla/WittyCD",
+  "status": "stable",
+  "api": "7",
+  "server": ">=0.10.0-alpha <0.11.0",
+  "summary": "Audio CD images played as discs: gapless, with their tracks, indexes and CD-TEXT, in a CD player.",
+  "description": "docs/description.md",
+  "categories": [
+    "discs",
+    "music"
+  ],
+  "permissions": [
+    {
+      "capability": "library.read",
+      "why": "Finds the disc a person opens, as that person, so nobody plays a disc they can't see."
+    },
+    {
+      "capability": "library.write",
+      "why": "Gives a disc the names of the album an administrator chose for it, or its own names back."
+    },
+    {
+      "capability": "media.read",
+      "why": "Reads a disc image's files (its sheet, its audio and its CD+G) to play it. Nothing else is read."
+    },
+    {
+      "capability": "transcode",
+      "why": "Has the server make compressed audio of a disc for a slow connection, and FLAC of a sheet's MP3 or other sound file so the sheet can split it into tracks.",
+      "optional": true
+    },
+    {
+      "capability": "data",
+      "why": "Keeps the FLAC the server made of a sheet's sound file, so it is made only once.",
+      "optional": true
+    },
+    {
+      "capability": "network",
+      "why": "Asks MusicBrainz which album a disc is, and fetches covers from the Cover Art Archive (which keeps its pictures at the Internet Archive). Only the disc's table of contents is sent: no names, no audio, nothing about anyone.",
+      "hosts": [
+        "musicbrainz.org",
+        "coverartarchive.org",
+        "archive.org",
+        "*.archive.org"
+      ]
+    }
+  ],
+  "processes": {
+    "main": {
+      "run": "on-demand",
+      "idleStop": "5m",
+      "limits": {
+        "memory": "48MB",
+        "cpu": 0.5
+      }
+    }
+  },
+  "build": {
+    "main": {
+      "kind": "rust",
+      "main": "wittycd"
+    }
+  },
+  "routes": "api.json",
+  "settings": "settings.json",
+  "ui": {
+    "documents": [
+      "screens.json"
+    ]
+  },
+  "declares": {
+    "mediaKinds": [
+      {
+        "id": "cd",
+        "label": "Audio CD"
+      }
+    ]
+  },
+  "extends": {
+    "scan": {
+      "libraryKinds": [
+        "music",
+        "discs"
+      ],
+      "process": "main",
+      "identify": true,
+      "describe": true,
+      "extensions": [
+        ".cue",
+        ".toc",
+        ".ccd",
+        ".nrg",
+        ".chd",
+        ".iso",
+        ".img",
+        ".bin"
+      ]
+    },
+    "players": [
+      {
+        "mediaKinds": [
+          "cd"
+        ],
+        "view": "player"
+      }
+    ],
+    "actions": [
+      {
+        "id": "find-album",
+        "label": "Find this album",
+        "icon": "search",
+        "admin": true,
+        "on": "item",
+        "mediaKinds": [
+          "cd"
+        ],
+        "run": {
+          "page": "wittycd-identify"
+        }
+      },
+      {
+        "id": "check-disc",
+        "label": "Check this disc",
+        "icon": "check",
+        "admin": true,
+        "on": "item",
+        "mediaKinds": [
+          "cd"
+        ],
+        "run": {
+          "call": "checkCd"
+        }
+      }
+    ],
+    "checks": [
+      {
+        "id": "discs",
+        "label": "Audio CDs open now read without a problem",
+        "process": "main"
+      }
+    ]
+  },
+  "views": {
+    "player": {
+      "root": "web/dist/player",
+      "title": "CD player",
+      "fallback": "wittycd-player",
+      "features": [
+        "autoplay"
+      ]
+    }
+  }
+}
