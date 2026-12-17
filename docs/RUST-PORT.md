@@ -40,7 +40,7 @@ The parity rows (CD-001 to CD-059, BIM-234 to BIM-244), one line each, are in
 
 ## Go test -> Rust test
 
-The engine (from `PORT-NOTES-CORE/FLAC/CHD/FORMATS.md`, completed from the Go sources): `crates/witty-cd/src/tests/`.
+The engine (from `docs/port-notes/{core,flac,chd,formats}.md`, completed from the Go sources): `crates/witty-cd/src/tests/`.
 
 | Go | Rust |
 |---|---|
