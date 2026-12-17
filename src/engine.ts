@@ -19,7 +19,7 @@ export type CdTrack = {
 }
 export type CdWarning = { code: string; message: string }
 export type CdDisc = {
-  id: Id; libraryId: Id; title: string; artist: string; year: number | null; poster: string
+  id: Id; libraryId: Id; title: string; artist: string; year?: number | null; poster: string
   format: string; discId: string; cddbId?: string; toc: string; sizeBytes: number; sessions: number
   samples: number; durationSec: number; positionSec: number; tracks: CdTrack[]; hiddenTrack: boolean; hasGraphics: boolean
   problem?: string; warnings: CdWarning[]; formats: string[]; suggested: string

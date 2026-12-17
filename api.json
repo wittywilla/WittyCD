@@ -116,7 +116,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The stream.",
+            "description": "The stream. A WAV or plain samples answer byte ranges (Range, with 206 and Content-Range); FLAC starts from the start sample, with no ranges.",
             "content": {
               "audio/flac": {
                 "schema": {
@@ -124,23 +124,6 @@
                   "format": "binary"
                 }
               },
-              "audio/wav": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              },
-              "application/octet-stream": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "206": {
-            "description": "A byte range of WAV or PCM.",
-            "content": {
               "audio/wav": {
                 "schema": {
                   "type": "string",
@@ -282,14 +265,8 @@
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "The packets, base64 in JSON (encoding=base64). Without it the route sends them raw, which the API document can't describe yet.",
             "content": {
-              "application/octet-stream": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Graphics"
@@ -378,17 +355,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "required": [
-                  "releaseId"
-                ],
-                "properties": {
-                  "releaseId": {
-                    "type": "string",
-                    "maxLength": 36
-                  }
-                },
-                "additionalProperties": false
+                "$ref": "#/components/schemas/IdentifyRequest"
               }
             }
           }
@@ -698,7 +665,6 @@
           "libraryId",
           "title",
           "artist",
-          "year",
           "poster",
           "format",
           "discId",
@@ -731,10 +697,8 @@
             "type": "string"
           },
           "year": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": "integer",
+            "description": "Left out when the album's year isn't known."
           },
           "poster": {
             "type": "string"
@@ -834,10 +798,7 @@
             "type": "string"
           },
           "session": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           }
         }
       },
@@ -882,7 +843,7 @@
           },
           "data": {
             "type": "string",
-            "contentEncoding": "base64"
+            "description": "The packets, base64."
           }
         }
       },
@@ -1071,6 +1032,19 @@
             }
           }
         }
+      },
+      "IdentifyRequest": {
+        "type": "object",
+        "required": [
+          "releaseId"
+        ],
+        "properties": {
+          "releaseId": {
+            "type": "string",
+            "maxLength": 36
+          }
+        },
+        "additionalProperties": false
       }
     }
   }

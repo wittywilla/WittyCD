@@ -168,7 +168,8 @@ pub struct CdView {
     pub title: String,
     /// The album's artist.
     pub artist: String,
-    /// Its year.
+    /// Its year; left out when it isn't known.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
     pub year: Option<i64>,
     /// The item's poster, for the Host API's images; empty for none.
     pub poster: String,
@@ -604,7 +605,11 @@ pub async fn do_compressed<S: Server>(s: &S, id: &str, b: &CompressedBody) -> Re
     let it = cd_item(s, id).await?;
     let a = s.transcode(compressed_request(&it.id, b)).await?;
     let url = a.get("url").and_then(Value::as_str).ok_or_else(|| problem(502, "the server's answer has no address"))?;
-    Ok(json!({ "url": url, "session": a.get("session").cloned().unwrap_or(Value::Null) }))
+    let mut out = json!({ "url": url });
+    if let Some(session) = a.get("session").and_then(Value::as_str) {
+        out["session"] = json!(session);
+    }
+    Ok(out)
 }
 
 // ---------------------------------------------------------------- CD+G

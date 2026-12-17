@@ -40,7 +40,7 @@
     },
     {
       "capability": "network",
-      "why": "Asks MusicBrainz which album a disc is, and fetches covers from the Cover Art Archive (which keeps its pictures at the Internet Archive). Only the disc's table of contents is sent: no names, no audio, nothing about anyone.",
+      "why": "Asks MusicBrainz which album a disc is and fetches covers from the Cover Art Archive (pictures at the Internet Archive). Only the disc's table of contents is sent: no names, no audio, nothing else.",
       "hosts": [
         "musicbrainz.org",
         "coverartarchive.org",
