@@ -6,13 +6,11 @@
 //! These open whatever a deterministic mutator makes of the seeds and read a little of what comes
 //! back. All that is asked is that nothing panics, hangs or asks for far too much memory.
 
-use super::chd::{
-    ChdImage, LZMA_VECTOR, chd_testdata, chd_tone, chd_write, frames_of, hex_decode, lzma_plain, track_line,
-};
+use super::chd::{ChdImage, LZMA_VECTOR, chd_testdata, chd_tone, chd_write, frames_of, hex_decode, lzma_plain, track_line};
 use crate::{
     Disc, SAMPLE_BYTES, SECTOR_BYTES, Stream,
     chd::{Scratch, open_chd},
-    fs::{ReadAt, Src, StdFs},
+    fs::{Src, StdFs},
     lzma::LzmaDecoder,
 };
 use std::sync::Arc;

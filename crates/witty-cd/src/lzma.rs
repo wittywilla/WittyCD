@@ -94,7 +94,7 @@ impl Run<'_> {
         let bound = (self.rng >> 11).wrapping_mul(p);
         if self.code < bound {
             self.rng = bound;
-            self.probs[at] = (p + ((1 << 11) - p >> 5)) as u16;
+            self.probs[at] = (p + (((1 << 11) - p) >> 5)) as u16;
             return 0;
         }
         self.rng = self.rng.wrapping_sub(bound);

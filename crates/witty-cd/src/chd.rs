@@ -198,10 +198,7 @@ impl Disc {
         c.read_map()?;
         let cut_short = c.cut_short();
         if cut_short {
-            self.warn(
-                "truncated",
-                "This image is shorter than its map says, so some of its audio will play as silence.".into(),
-            );
+            self.warn("truncated", "This image is shorter than its map says, so some of its audio will play as silence.".into());
         }
         self.layout_chd(Arc::new(c), &tracks);
         self.text.title = match base.rfind('.') {
@@ -328,9 +325,7 @@ pub(crate) fn open_chd(r: Src, size: i64) -> Result<ChdFile> {
     if v != 5 {
         return Err(Error::wrap(
             ErrorKind::Unsupported,
-            format!(
-                "it is a version {v} CHD and WittyCD reads version 5. Running chdman's copy command on it makes a version 5 file"
-            ),
+            format!("it is a version {v} CHD and WittyCD reads version 5. Running chdman's copy command on it makes a version 5 file"),
         ));
     }
     if n < HEADER_BYTES || be32(&h, 8) != HEADER_BYTES as u32 {
@@ -421,16 +416,15 @@ impl ChdFile {
             let length = be32(&h, 4) & 0xff_ffff;
             let next = be64(&h, 8);
             match &h[..4] {
-                b"CHT2" | b"CHTR" => {
-                    if length <= 1024 && off + 16 + u64::from(length) <= size {
-                        let mut b = vec![0u8; length as usize];
-                        self.r.read_at(&mut b, off + 16).map_err(read_error)?;
-                        if let Some(t) = parse_chd_track(&String::from_utf8_lossy(&b)) {
-                            if !seen.contains(&t.number) && tracks.len() < MAX_TRACKS as usize {
-                                seen.insert(t.number);
-                                tracks.push(t);
-                            }
-                        }
+                b"CHT2" | b"CHTR" if length <= 1024 && off + 16 + u64::from(length) <= size => {
+                    let mut b = vec![0u8; length as usize];
+                    self.r.read_at(&mut b, off + 16).map_err(read_error)?;
+                    if let Some(t) = parse_chd_track(&String::from_utf8_lossy(&b))
+                        && !seen.contains(&t.number)
+                        && tracks.len() < MAX_TRACKS as usize
+                    {
+                        seen.insert(t.number);
+                        tracks.push(t);
                     }
                 }
                 b"CHGT" => gdrom = true,
@@ -442,10 +436,7 @@ impl ChdFile {
             if gdrom {
                 return Err(Error::wrap(ErrorKind::Unsupported, "this is an image of a GD-ROM rather than a CD"));
             }
-            return Err(Error::wrap(
-                ErrorKind::NotCd,
-                "this CHD image lists no CD tracks, so it holds a hard disk or something else",
-            ));
+            return Err(Error::wrap(ErrorKind::NotCd, "this CHD image lists no CD tracks, so it holds a hard disk or something else"));
         }
         if self.hunk_bytes == 0 {
             return Err(Error::wrap(ErrorKind::NotCd, "this CHD image's sizes don't make sense for a CD"));
@@ -510,12 +501,7 @@ impl ChdFile {
                 if v == 0 {
                     ChdEntry { kind: ZERO, ..ChdEntry::default() }
                 } else {
-                    ChdEntry {
-                        kind: STORED,
-                        offset: u64::from(v) * self.hunk_bytes as u64,
-                        length: self.hunk_bytes as u32,
-                        crc: 0,
-                    }
+                    ChdEntry { kind: STORED, offset: u64::from(v) * self.hunk_bytes as u64, length: self.hunk_bytes as u32, crc: 0 }
                 }
             })
             .collect();
@@ -980,7 +966,7 @@ impl Scratch {
             }
             FLAC => {
                 // A first letter says which way round the samples were taken.
-                if src.is_empty() || (src[0] != b'L' && src[0] != b'B') || dst.len() % SAMPLE_BYTES as usize != 0 {
+                if src.is_empty() || (src[0] != b'L' && src[0] != b'B') || !dst.len().is_multiple_of(SAMPLE_BYTES as usize) {
                     return Err(Fail::Damaged);
                 }
                 self.flac_into(dst, &src[1..], src[0] == b'B')?;

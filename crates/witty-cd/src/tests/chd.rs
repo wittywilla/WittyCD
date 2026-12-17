@@ -204,11 +204,7 @@ fn chd_pregap_not_stored() {
     };
     let dir = tempfile::tempdir().unwrap();
     let (d, s) = chd_open_stream(&chd_write(dir.path(), "x.chd", &img.build()));
-    assert!(
-        !d.tracks[0].audio && d.tracks[0].mode == "MODE1/2352" && chd_has_warning(&d, "data-track"),
-        "track 1 = {:?}",
-        d.tracks[0]
-    );
+    assert!(!d.tracks[0].audio && d.tracks[0].mode == "MODE1/2352" && chd_has_warning(&d, "data-track"), "track 1 = {:?}", d.tracks[0]);
     let tr = &d.tracks[1];
     assert!(tr.pregap == 16 && tr.start == 166 && tr.end == 296, "track 2 = {tr:?}");
     let mut want = vec![0u8; 280 * SECTORS];
@@ -222,7 +218,11 @@ fn chd_refusals() {
     let good = track_line(1, "AUDIO", 16, 0, "NONE", 0);
     let frame = CHD_FRAME_BYTES as u32;
     let cases: Vec<(&str, ChdImage, ErrorKind)> = vec![
-        ("an old version", ChdImage { version: 4, frames: audio.clone(), meta: vec![good.clone()], ..Default::default() }, ErrorKind::Unsupported),
+        (
+            "an old version",
+            ChdImage { version: 4, frames: audio.clone(), meta: vec![good.clone()], ..Default::default() },
+            ErrorKind::Unsupported,
+        ),
         (
             "a hard disk",
             ChdImage { frames: audio.clone(), meta: vec!["CYLS:1,HEADS:1,SECS:1,BPS:512".into()], meta_tag: "GDDD", ..Default::default() },
@@ -230,7 +230,12 @@ fn chd_refusals() {
         ),
         (
             "a GD-ROM",
-            ChdImage { frames: audio.clone(), meta: vec!["TRACK:1 TYPE:MODE1 SUBTYPE:NONE FRAMES:1 PAD:0".into()], meta_tag: "CHGT", ..Default::default() },
+            ChdImage {
+                frames: audio.clone(),
+                meta: vec!["TRACK:1 TYPE:MODE1 SUBTYPE:NONE FRAMES:1 PAD:0".into()],
+                meta_tag: "CHGT",
+                ..Default::default()
+            },
             ErrorKind::Unsupported,
         ),
         (
@@ -238,9 +243,21 @@ fn chd_refusals() {
             ChdImage { frames: audio.clone(), meta: vec![track_line(1, "MODE1_RAW", 16, 0, "NONE", 0)], ..Default::default() },
             ErrorKind::NoAudio,
         ),
-        ("too large for any CD", ChdImage { logical: 2 << 30, frames: audio.clone(), meta: vec![good.clone()], ..Default::default() }, ErrorKind::NotCd),
-        ("a giant hunk", ChdImage { hunk: frame * 4096, frames: audio.clone(), meta: vec![good.clone()], ..Default::default() }, ErrorKind::NotCd),
-        ("the wrong frame size", ChdImage { hunk: 4096, unit: 512, frames: audio.clone(), meta: vec![good.clone()], ..Default::default() }, ErrorKind::NotCd),
+        (
+            "too large for any CD",
+            ChdImage { logical: 2 << 30, frames: audio.clone(), meta: vec![good.clone()], ..Default::default() },
+            ErrorKind::NotCd,
+        ),
+        (
+            "a giant hunk",
+            ChdImage { hunk: frame * 4096, frames: audio.clone(), meta: vec![good.clone()], ..Default::default() },
+            ErrorKind::NotCd,
+        ),
+        (
+            "the wrong frame size",
+            ChdImage { hunk: 4096, unit: 512, frames: audio.clone(), meta: vec![good.clone()], ..Default::default() },
+            ErrorKind::NotCd,
+        ),
     ];
     for (name, img, want) in cases {
         let dir = tempfile::tempdir().unwrap();
@@ -278,7 +295,8 @@ fn chd_with_parent_is_refused() {
 #[test]
 fn chd_hunk_past_the_end() {
     let audio = chd_tone(0, 160);
-    let img = ChdImage { frames: frames_of(&audio), bad_map: true, meta: vec![track_line(1, "AUDIO", 160, 0, "NONE", 0)], ..Default::default() };
+    let img =
+        ChdImage { frames: frames_of(&audio), bad_map: true, meta: vec![track_line(1, "AUDIO", 160, 0, "NONE", 0)], ..Default::default() };
     let dir = tempfile::tempdir().unwrap();
     let (d, s) = chd_open_stream(&chd_write(dir.path(), "x.chd", &img.build()));
     assert!(chd_has_warning(&d, "truncated"), "warnings = {:?}", d.warnings);
