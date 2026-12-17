@@ -33,6 +33,12 @@ use witty_cd::{Disc, ErrorKind, SAMPLE_BYTES, SAMPLE_RATE, Severity, Stream};
 pub const MODULE: &str = "wittycd";
 /// The media kind of an audio CD.
 pub const KIND: &str = "cd";
+/// The SDUI source of matches, as the module registers it (the page calls it `wittycd.matches`).
+pub const SOURCE: &str = "matches";
+/// The SDUI command the matches' rows run, which `screens.json` binds to the route `identifyCd`.
+pub const IDENTIFY_OP: &str = "wittycd.identify";
+/// The administrator's check of the open discs, as `witty.json` lists it.
+pub const CHECK: &str = "discs";
 /// How long finding an album may take, as before.
 pub const LOOKUP_TIME: Duration = Duration::from_secs(45);
 /// The largest identify body.
@@ -56,7 +62,12 @@ pub struct State {
 
 impl Default for State {
     fn default() -> Self {
-        Self { discs: Discs::default(), lookup: lookup::Client::default(), slots: Arc::new(Semaphore::new(STREAM_SLOTS)), data: witty::data() }
+        Self {
+            discs: Discs::default(),
+            lookup: lookup::Client::default(),
+            slots: Arc::new(Semaphore::new(STREAM_SLOTS)),
+            data: witty::data(),
+        }
     }
 }
 
@@ -476,15 +487,22 @@ fn with(mut r: Response, h: &[(header::HeaderName, String)]) -> Response {
     r
 }
 
+/// Reads a stream at an offset.
+type ReadAtFn = Box<dyn Fn(&mut [u8], i64) -> io::Result<usize> + Send>;
+
 /// Serves a program in the format asked for.
 pub fn serve_stream(st: &Arc<State>, d: Arc<Disc>, p: &Program, headers: &HeaderMap) -> Result<Response, Problem> {
     let s = Stream::new(d, p.tracks.as_deref(), p.loops, p.deemphasis).map_err(|e| problem(400, e.to_string()))?;
     let start = p.start.min(s.samples());
     let samples = [(header::HeaderName::from_static("x-wms-samples"), (s.samples() - start).to_string())];
     let asked = headers.get(header::RANGE).and_then(|v| v.to_str().ok());
-    let (size, kind, read): (u64, &str, Box<dyn Fn(&mut [u8], i64) -> io::Result<usize> + Send>) = match p.format {
+    let (size, kind, read): (u64, &str, ReadAtFn) = match p.format {
         Format::Flac => {
-            let permit = st.slots.clone().try_acquire_owned().map_err(|_| problem(503, "the server is busy with other streams").fix("Try again in a few seconds."))?;
+            let permit = st
+                .slots
+                .clone()
+                .try_acquire_owned()
+                .map_err(|_| problem(503, "the server is busy with other streams").fix("Try again in a few seconds."))?;
             let body = produced(move |tx| {
                 let _permit = permit;
                 let mut w = ToBody { tx, buf: Vec::new() };
@@ -635,7 +653,10 @@ pub async fn do_matches<S: Server>(s: &S, st: &Arc<State>, id: &str) -> Result<V
         .await
         .map_err(|_| problem(502, "MusicBrainz took too long to answer"))??
         .map_err(|e| problem(502, e.to_string()))?;
-    Ok(json!({ "itemId": it.id, "discId": toc.music_brainz_id(), "matches": ms, "attribution": ATTRIBUTION }))
+    // Several pressings of one album need no asking: any of them will do.
+    Ok(
+        json!({ "itemId": it.id, "discId": toc.music_brainz_id(), "matches": ms, "sameAlbum": lookup::same_album(&ms), "attribution": ATTRIBUTION }),
+    )
 }
 
 /// The fields and names a disc's own text gives it, going back from a release.
@@ -771,10 +792,15 @@ pub async fn do_source<S: Server>(s: &S, st: &Arc<State>, req: &SourceRequest) -
     for m in &ms {
         let disc = if m.discs > 1 { format!("disc {} of {}", m.disc, m.discs) } else { String::new() };
         let year = m.date.get(..4).unwrap_or_default().to_string();
-        let subtitle = [m.artist.as_str(), &year, &m.country, &m.label, &disc].iter().map(|s| s.trim()).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+        let subtitle = [m.artist.as_str(), &year, &m.country, &m.label, &disc]
+            .iter()
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ");
         let mut r = json!({
             "id": format!("release-{}", m.release_id), "kind": "view", "title": m.title, "icon": "disc", "subtitle": subtitle,
-            "action": {"type": "command", "op": "wittycd.identify", "item": item, "params": {"release": m.release_id}},
+            "action": {"type": "command", "op": IDENTIFY_OP, "item": item, "params": {"release": m.release_id}},
         });
         if m.exact {
             r["badges"] = json!(["Exact"]);
@@ -785,7 +811,7 @@ pub async fn do_source<S: Server>(s: &S, st: &Arc<State>, req: &SourceRequest) -
         rows.push(row(json!({
             "id": "own", "kind": "view", "title": "Use the disc's own names", "icon": "disc",
             "subtitle": "What the disc and its sheet say, from the next scan.",
-            "action": {"type": "command", "op": "wittycd.identify", "item": item, "params": {"release": ""}},
+            "action": {"type": "command", "op": IDENTIFY_OP, "item": item, "params": {"release": ""}},
         })));
     }
     let offset = req.cursor.as_deref().and_then(|c| c.parse::<usize>().ok()).unwrap_or(0);
@@ -855,10 +881,15 @@ pub async fn do_check<S: Server>(s: &S, st: &Arc<State>, id: &str) -> Result<Val
 
 /// The administrator's diagnostics' check `discs`: every disc open now, read whole.
 pub async fn run_discs_check(st: &Arc<State>) -> witty::module::CheckResult {
-    let open = st.discs.all();
-    if open.is_empty() {
-        return witty::module::CheckResult { ok: true, detail: Some("No audio CD is open just now. Play one, or use Check this disc on it.".into()), fix: None };
+    if st.discs.is_empty() {
+        return witty::module::CheckResult {
+            ok: true,
+            detail: Some("No audio CD is open just now. Play one, or use Check this disc on it.".into()),
+            fix: None,
+        };
     }
+    let open = st.discs.all();
+    let count = open.len();
     let mut bad = vec![];
     for (id, d) in open {
         if let Ok((_, r)) = blocking(move || diagnose(&d)).await
@@ -868,7 +899,11 @@ pub async fn run_discs_check(st: &Arc<State>) -> witty::module::CheckResult {
         }
     }
     if bad.is_empty() {
-        witty::module::CheckResult { ok: true, detail: Some("Every audio CD open now reads without a problem.".into()), fix: None }
+        witty::module::CheckResult {
+            ok: true,
+            detail: Some(format!("Every audio CD open now ({count}) reads without a problem.")),
+            fix: None,
+        }
     } else {
         witty::module::CheckResult {
             ok: false,
@@ -898,7 +933,10 @@ type S = St<Arc<State>>;
 /// The routes, as api.json documents them.
 pub fn router(state: Arc<State>) -> Router {
     Router::new()
-        .route("/cds/{id}", get(|cx: Cx, St(st): S, Path(id): Path<String>| async move { do_get(&CxServer(&cx), &st, &id).await.map(Json) }))
+        .route(
+            "/cds/{id}",
+            get(|cx: Cx, St(st): S, Path(id): Path<String>| async move { do_get(&CxServer(&cx), &st, &id).await.map(Json) }),
+        )
         .route(
             "/cds/{id}/stream",
             get(|cx: Cx, St(st): S, Path(id): Path<String>, Query(q): Query<StreamQuery>, h: HeaderMap| async move {
@@ -907,17 +945,26 @@ pub fn router(state: Arc<State>) -> Router {
         )
         .route(
             "/cds/{id}/compressed",
-            post(|cx: Cx, Path(id): Path<String>, Json(b): Json<CompressedBody>| async move { do_compressed(&CxServer(&cx), &id, &b).await.map(Json) }),
+            post(|cx: Cx, Path(id): Path<String>, Json(b): Json<CompressedBody>| async move {
+                do_compressed(&CxServer(&cx), &id, &b).await.map(Json)
+            }),
         )
         .route(
             "/cds/{id}/graphics",
-            get(|cx: Cx, St(st): S, Path(id): Path<String>, Query(q): Query<GraphicsQuery>| async move { do_graphics(&CxServer(&cx), &st, &id, &q).await }),
+            get(|cx: Cx, St(st): S, Path(id): Path<String>, Query(q): Query<GraphicsQuery>| async move {
+                do_graphics(&CxServer(&cx), &st, &id, &q).await
+            }),
         )
-        .route("/cds/{id}/matches", get(|cx: Cx, St(st): S, Path(id): Path<String>| async move { do_matches(&CxServer(&cx), &st, &id).await.map(Json) }))
+        .route(
+            "/cds/{id}/matches",
+            get(|cx: Cx, St(st): S, Path(id): Path<String>| async move { do_matches(&CxServer(&cx), &st, &id).await.map(Json) }),
+        )
         .route(
             "/cds/{id}/identify",
-            post(|cx: Cx, St(st): S, Path(id): Path<String>, body: Bytes| async move { do_identify(&CxServer(&cx), &st, &id, &body).await.map(Json) })
-                .layer(axum::extract::DefaultBodyLimit::max(MAX_IDENTIFY_BODY)),
+            post(|cx: Cx, St(st): S, Path(id): Path<String>, body: Bytes| async move {
+                do_identify(&CxServer(&cx), &st, &id, &body).await.map(Json)
+            })
+            .layer(axum::extract::DefaultBodyLimit::max(MAX_IDENTIFY_BODY)),
         )
         .route(
             "/cds/{id}/cover",
@@ -925,11 +972,15 @@ pub fn router(state: Arc<State>) -> Router {
                 do_cover(&CxServer(&cx), &st, &id, q.get("release").map_or("", String::as_str)).await
             }),
         )
-        .route("/cds/{id}/check", post(|cx: Cx, St(st): S, Path(id): Path<String>| async move { do_check(&CxServer(&cx), &st, &id).await.map(Json) }))
+        .route(
+            "/cds/{id}/check",
+            post(|cx: Cx, St(st): S, Path(id): Path<String>| async move { do_check(&CxServer(&cx), &st, &id).await.map(Json) }),
+        )
         .route(
             "/settings/me",
-            get(|cx: Cx| async move { do_settings(&CxServer(&cx)).await.map(Json) })
-                .merge(put(|cx: Cx, Json(b): Json<Value>| async move { do_put_settings(&CxServer(&cx), &b).await.map(|()| StatusCode::NO_CONTENT) })),
+            get(|cx: Cx| async move { do_settings(&CxServer(&cx)).await.map(Json) }).merge(put(
+                |cx: Cx, Json(b): Json<Value>| async move { do_put_settings(&CxServer(&cx), &b).await.map(|()| StatusCode::NO_CONTENT) },
+            )),
         )
         .with_state(state)
 }

@@ -85,7 +85,12 @@ impl Server for CxServer<'_> {
 
     fn foreign(&self, item: &str) -> Option<Arc<dyn Foreign>> {
         let data = witty::data()?;
-        Some(Arc::new(HostForeign { host: self.0.host_as_module().clone(), item: item.into(), data, rt: tokio::runtime::Handle::current() }))
+        Some(Arc::new(HostForeign {
+            host: self.0.host_as_module().clone(),
+            item: item.into(),
+            data,
+            rt: tokio::runtime::Handle::current(),
+        }))
     }
 }
 

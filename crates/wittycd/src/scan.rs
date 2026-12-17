@@ -36,10 +36,8 @@ pub fn identify(i: &Identify) -> Identified {
     }
     let lower = name.to_lowercase();
     let ext = lower.rfind('.').map_or("", |i| &lower[i..]);
-    let claim = match ext {
-        ".cue" | ".toc" | ".ccd" | ".nrg" | ".chd" | ".img" | ".bin" => true,
-        _ => false,
-    };
+    // A .iso is listed for the scan to send, but left to the host and the other disc modules.
+    let claim = ext != ".iso" && EXTENSIONS.contains(&ext);
     if !claim || !matches!(i.kind.as_str(), "music" | "discs" | "") {
         return Identified::default();
     }

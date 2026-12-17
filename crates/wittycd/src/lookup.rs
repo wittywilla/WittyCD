@@ -33,6 +33,20 @@ pub fn user_agent() -> String {
 /// address on coverartarchive.org redirects to the Internet Archive, which holds the pictures.
 pub const HOSTS: &[&str] = &["musicbrainz.org", "coverartarchive.org", "archive.org", "*.archive.org"];
 
+/// Whether an address is on one of [`HOSTS`]: `https`, and the name as listed, or under a listed
+/// `*.` name. Nothing else is asked, whatever an identifier or a redirect says.
+pub fn host_allowed(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else { return false };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if host.contains('@') || host.contains(':') {
+        return false;
+    }
+    HOSTS.iter().any(|h| match h.strip_prefix("*.") {
+        Some(base) => host.len() > base.len() + 1 && host.ends_with(base) && host.as_bytes()[host.len() - base.len() - 1] == b'.',
+        None => host == *h,
+    })
+}
+
 /// Why a lookup failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
@@ -168,6 +182,9 @@ pub struct Client {
     pub cover_base: Option<String>,
     /// Replaces the client name sent.
     pub user_agent: Option<String>,
+    /// Skips the wait that keeps the program to a request a second. For tests against a stand-in
+    /// on this computer only.
+    pub unpaced: bool,
 }
 
 #[derive(Deserialize, Default)]
@@ -261,9 +278,8 @@ impl Release {
             return None;
         }
         let exact = self.media.iter().position(|m| m.discs.iter().any(|d| d.id == disc_id));
-        let pick = exact.or_else(|| {
-            self.media.iter().position(|m| usize::try_from(m.track_count).ok() == Some(tracks) || m.tracks.len() == tracks)
-        })?;
+        let pick = exact
+            .or_else(|| self.media.iter().position(|m| usize::try_from(m.track_count).ok() == Some(tracks) || m.tracks.len() == tracks))?;
         let med = &self.media[pick];
         let album = credit_text(&self.artist_credit);
         let mut m = Match {
@@ -319,7 +335,8 @@ impl Client {
             .timeout_global(Some(timeout))
             .http_status_as_error(false)
             .user_agent(self.user_agent.clone().unwrap_or_else(user_agent))
-            .proxy(ureq::Proxy::try_from_env())
+            // A stand-in on this computer is asked directly, never through the proxy.
+            .proxy(if self.base.is_some() || self.cover_base.is_some() { None } else { ureq::Proxy::try_from_env() })
             .build()
             .into()
     }
@@ -332,9 +349,18 @@ impl Client {
         self.cover_base.as_deref().unwrap_or("https://coverartarchive.org")
     }
 
+    /// Refuses an address the module has no permission to reach, whatever it was built from. A
+    /// client with a stand-in's address (tests) is not held to the list.
+    pub(crate) fn allowed(&self, url: &str, overridden: bool) -> Result<(), Error> {
+        if overridden || host_allowed(url) { Ok(()) } else { Err(Error::Other("that address isn't one the module may reach".into())) }
+    }
+
     /// Asks for JSON. `Ok(None)` is a 404.
     fn get<T: for<'a> Deserialize<'a>>(&self, url: &str, most: Duration) -> Result<Option<T>, Error> {
-        wait(most)?;
+        self.allowed(url, self.base.is_some())?;
+        if !self.unpaced {
+            wait(most)?;
+        }
         let res = self.agent(Duration::from_secs(20)).get(url).header("Accept", "application/json").call();
         let mut res = res.map_err(|e| Error::Busy(e.to_string()))?;
         match res.status().as_u16() {
@@ -392,6 +418,7 @@ impl Client {
             return Err(Error::Other("not a release ID".into()));
         }
         let url = format!("{}/release/{release_id}/front-{size}", self.cover_base());
+        self.allowed(&url, self.cover_base.is_some())?;
         let mut res = self.agent(Duration::from_secs(30)).get(&url).call().map_err(|e| Error::Busy(e.to_string()))?;
         if res.status().as_u16() != 200 {
             return Err(Error::Other("no cover for this release".into()));

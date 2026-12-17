@@ -49,9 +49,12 @@ pub struct File {
     pub size: u64,
 }
 
+/// One block of a file: its (file index, block number), and the bytes.
+type Block = ((i64, u64), Arc<Vec<u8>>);
+
 struct Blocks {
     /// (file index, block number) and the bytes, newest last.
-    kept: VecDeque<((i64, u64), Arc<Vec<u8>>)>,
+    kept: VecDeque<Block>,
 }
 
 /// An item's files.

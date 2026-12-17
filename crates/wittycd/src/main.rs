@@ -79,11 +79,11 @@ fn module(st: Arc<State>) -> Module {
             let st = desc.clone();
             async move { describe(&cx, &st, &d).await }
         })
-        .source("matches", move |cx, req| {
+        .source(routes::SOURCE, move |cx, req| {
             let st = source.clone();
             async move { routes::do_source(&CxServer(&cx), &st, &req).await }
         })
-        .check("discs", move |_| {
+        .check(routes::CHECK, move |_| {
             let st = check.clone();
             async move { Ok(routes::run_discs_check(&st).await) }
         })

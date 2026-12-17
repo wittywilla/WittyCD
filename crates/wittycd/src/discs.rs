@@ -47,7 +47,13 @@ pub fn image_of(files: &[File]) -> Option<&File> {
 impl Discs {
     /// The disc of an item, opened now or kept from before. It runs the engine, so call it on a
     /// worker thread (`spawn_blocking`).
-    pub fn open(&self, item: &Item, reader: Arc<dyn ReadFile>, foreign: Option<Arc<dyn crate::itemfs::Foreign>>, data: Option<PathBuf>) -> Result<Arc<Disc>, Error> {
+    pub fn open(
+        &self,
+        item: &Item,
+        reader: Arc<dyn ReadFile>,
+        foreign: Option<Arc<dyn crate::itemfs::Foreign>>,
+        data: Option<PathBuf>,
+    ) -> Result<Arc<Disc>, Error> {
         let files = files_of(item);
         let now = Instant::now();
         {

@@ -971,6 +971,7 @@
           "itemId",
           "discId",
           "matches",
+          "sameAlbum",
           "attribution"
         ],
         "properties": {
@@ -985,6 +986,10 @@
             "items": {
               "$ref": "#/components/schemas/Match"
             }
+          },
+          "sameAlbum": {
+            "type": "boolean",
+            "description": "Every match names one album with the same tracks, so any will do without asking anyone."
           },
           "attribution": {
             "type": "string"

@@ -109,11 +109,7 @@ struct GoJson(serde_json::ser::PrettyFormatter<'static>);
 
 impl serde_json::ser::Formatter for GoJson {
     fn write_f64<W: ?Sized + Write>(&mut self, w: &mut W, v: f64) -> std::io::Result<()> {
-        if v.fract() == 0.0 && v.abs() < 1e21 {
-            write!(w, "{}", v as i64)
-        } else {
-            write!(w, "{v}")
-        }
+        if v.fract() == 0.0 && v.abs() < 1e21 { write!(w, "{}", v as i64) } else { write!(w, "{v}") }
     }
     fn write_string_fragment<W: ?Sized + Write>(&mut self, w: &mut W, s: &str) -> std::io::Result<()> {
         let mut last = 0;

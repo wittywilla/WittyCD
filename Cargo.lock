@@ -1743,6 +1743,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-stream",
+ "tower",
  "ureq",
  "witty",
  "witty-cd",
