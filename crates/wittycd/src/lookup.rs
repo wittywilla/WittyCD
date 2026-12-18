@@ -18,7 +18,7 @@ use std::{
     sync::Mutex,
     time::{Duration, Instant},
 };
-use witty_cd::Toc;
+use witty_disc_image::Toc;
 
 /// What to show wherever their data is used.
 pub const ATTRIBUTION: &str = "Album data from MusicBrainz (CC0). Covers from the Cover Art Archive.";

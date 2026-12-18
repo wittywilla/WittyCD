@@ -12,7 +12,7 @@ use std::{
     path::Path,
     sync::{Arc, atomic::Ordering},
 };
-use witty_cd::fs::Fs;
+use witty_disc_image::fs::Fs;
 
 fn fs_of(mem: &Arc<Mem>) -> ItemFs {
     let files = mem.files.iter().enumerate().map(|(i, (n, b))| File { index: i as i64, name: n.clone(), size: b.len() as u64 }).collect();

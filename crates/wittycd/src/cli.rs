@@ -7,7 +7,7 @@
 
 use serde::Serialize;
 use std::{io::Write, path::Path, sync::Arc};
-use witty_cd::{Disc, FRAMES_PER_SECOND, Severity, fs::StdFs};
+use witty_disc_image::{Disc, FRAMES_PER_SECOND, Severity, fs::StdFs};
 
 const USAGE_CD: &str = "usage: cd info [-json] <image> | cd check [-json] <image>";
 
@@ -59,7 +59,7 @@ pub fn cd(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         let _ = writeln!(err, "{USAGE_CD}");
         return 2;
     }
-    let d = match Disc::open(Arc::new(StdFs), Path::new(&rest[0])) {
+    let d = match Disc::open_audio(Arc::new(StdFs), Path::new(&rest[0])) {
         Ok(d) => d,
         Err(e) => {
             let _ = writeln!(err, "wittycd: {e}");

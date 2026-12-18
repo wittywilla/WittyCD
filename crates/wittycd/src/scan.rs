@@ -56,7 +56,7 @@ pub fn identify(i: &Identify) -> Identified {
 }
 
 /// What a disc says about itself, for the library.
-pub fn describe(d: &witty_cd::Disc) -> Described {
+pub fn describe(d: &witty_disc_image::Disc) -> Described {
     let mut fields = std::collections::BTreeMap::new();
     let toc = d.toc();
     fields.insert("wittycd.discId".into(), serde_json::json!(toc.music_brainz_id()));

@@ -6,9 +6,12 @@ The parity rows (CD-001 to CD-059, BIM-234 to BIM-244), one line each, are in
 
 ## What it is now
 
-- **`crates/witty-cd`, the engine**: audio CD images as discs (cue, toc, ccd, nrg, chd and raw), CD-TEXT, disc ids,
-  gapless streams as WAV, samples or FLAC, CD+G, and the whole-disc check. Pure Rust, `unsafe_code = "forbid"`,
-  no network, and it reads files only through `fs::Fs`.
+- **The engine, `witty-disc-image` in WittyDisc** (it was `crates/witty-cd` here, and moved whole so the DVD and
+  Blu-ray modules and WittyMediaPlayer share it): disc images (cue, toc, ccd, nrg, chd, mds and raw), CD-TEXT, disc
+  ids, gapless streams as WAV, samples or FLAC, CD+G, the whole-disc check, and data tracks' user data. Pure Rust,
+  `unsafe_code = "forbid"`, no network, and it reads files only through `fs::Fs`. Its tests, the engine rows' tests
+  below among them, are in WittyDisc's `crates/witty-disc-image/src/tests/`; WittyCD opens discs with
+  `Disc::open_audio`.
 - **`crates/wittycd`, the module and the command-line tool in one binary**: `wittycd info|check` is the tool; with no
   arguments it is the module that a host starts. It holds the routes (`api.json`), the album lookup, the scan's
   identify and describe, the administrator's check of open discs, and the matches source of `screens.json`.
@@ -40,7 +43,7 @@ The parity rows (CD-001 to CD-059, BIM-234 to BIM-244), one line each, are in
 
 ## Go test -> Rust test
 
-The engine (from `docs/port-notes/{core,flac,chd,formats}.md`, completed from the Go sources): `crates/witty-cd/src/tests/`.
+The engine (from `docs/port-notes/{core,flac,chd,formats}.md`, completed from the Go sources): WittyDisc's `crates/witty-disc-image/src/tests/` (it was `crates/witty-cd/src/tests/` here).
 
 | Go | Rust |
 |---|---|

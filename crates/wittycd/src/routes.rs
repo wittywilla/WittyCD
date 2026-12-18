@@ -27,7 +27,7 @@ use witty::{
     module::{SourceAnswer, SourceRequest},
     web::{Json, Router},
 };
-use witty_cd::{Disc, ErrorKind, SAMPLE_BYTES, SAMPLE_RATE, Severity, Stream};
+use witty_disc_image::{Disc, ErrorKind, SAMPLE_BYTES, SAMPLE_RATE, Severity, Stream};
 
 /// The module's id, which namespaces its fields on items.
 pub const MODULE: &str = "wittycd";
@@ -104,7 +104,7 @@ pub async fn cd_item<S: Server>(s: &S, id: &str) -> Result<Item, Problem> {
 }
 
 /// Words a failure to open an image for whoever is looking, without saying where it is.
-pub fn open_error(e: &witty_cd::Error) -> Problem {
+pub fn open_error(e: &witty_disc_image::Error) -> Problem {
     match e.kind() {
         ErrorKind::NoAudio | ErrorKind::NotCd | ErrorKind::Unsupported => problem(422, e.to_string()),
         ErrorKind::Missing => problem(404, "This disc's image is no longer where it was. A scan of its library will tidy it away."),
@@ -148,7 +148,7 @@ pub struct TrackView {
     /// Where the next track's pregap starts.
     pub end: i64,
     /// Indexes above 1.
-    pub indexes: Vec<witty_cd::Index>,
+    pub indexes: Vec<witty_disc_image::Index>,
     /// Mastered with pre-emphasis.
     pub pre_emphasis: bool,
     /// Its ISRC.
@@ -203,7 +203,7 @@ pub struct CdView {
     #[serde(skip_serializing_if = "String::is_empty", default)]
     pub problem: String,
     /// What is worth telling.
-    pub warnings: Vec<witty_cd::Warning>,
+    pub warnings: Vec<witty_disc_image::Warning>,
     /// What `cdStream` (and `cdCompressed`, for aac) can give, best first.
     pub formats: Vec<String>,
     /// The one to start with.
@@ -852,7 +852,7 @@ pub fn hms(sec: f64) -> String {
 }
 
 /// A whole-disc check, worded as the old helper's diagnosis was.
-pub fn diagnose(d: &Disc) -> (Vec<Diag>, witty_cd::Report) {
+pub fn diagnose(d: &Disc) -> (Vec<Diag>, witty_disc_image::Report) {
     let r = d.check(None);
     let mut out = vec![Diag {
         severity: "ok",

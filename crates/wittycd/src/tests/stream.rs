@@ -8,7 +8,7 @@ use super::util::{DISC, Fake, SECTORS, tone};
 use crate::routes::{self, State, StreamQuery, do_stream, range};
 use axum::{body::to_bytes, http::HeaderMap, response::Response};
 use std::sync::Arc;
-use witty_cd::SAMPLE_BYTES;
+use witty_disc_image::SAMPLE_BYTES;
 
 const TOTAL: i64 = SECTORS * 588;
 
@@ -177,7 +177,7 @@ async fn flac_from_a_sample() {
     // The same bytes the engine writes for that start.
     let (item, _) = (s.items.lock().unwrap()[DISC].clone(), ());
     let d = st.discs.open(&item, s.mem.clone().unwrap(), None, None).unwrap();
-    let engine = witty_cd::Stream::new(d, None, 1, true).unwrap();
+    let engine = witty_disc_image::Stream::new(d, None, 1, true).unwrap();
     let mut direct = vec![];
     engine.write_flac(&mut direct, from).unwrap();
     assert_eq!(part, direct);

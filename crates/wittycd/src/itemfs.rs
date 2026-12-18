@@ -14,7 +14,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
-use witty_cd::fs::{Entry, Fs, Meta, ReadAt, Src, StdFs};
+use witty_disc_image::fs::{Entry, Fs, Meta, ReadAt, Src, StdFs};
 
 /// The folder an item's files are in.
 pub const ROOT: &str = "/item";

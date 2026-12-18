@@ -19,7 +19,7 @@ fn state() -> (Arc<State>, Stub) {
         // The disc of util::CUE, as the module will work out its id.
         let dir = tempfile::tempdir().unwrap();
         let cue = super::util::write_disc(dir.path(), false);
-        witty_cd::Disc::open(Arc::new(witty_cd::fs::StdFs), &cue).unwrap().toc()
+        witty_disc_image::Disc::open(Arc::new(witty_disc_image::fs::StdFs), &cue).unwrap().toc()
     };
     let id = toc.music_brainz_id();
     let stub = Stub::start(move |t| {

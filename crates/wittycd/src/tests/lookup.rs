@@ -6,7 +6,7 @@
 use super::util::{REL, Stub, releases};
 use crate::lookup::{self, Client, Match, TrackName, host_allowed, same_album};
 use std::time::{Duration, Instant};
-use witty_cd::Toc;
+use witty_disc_image::Toc;
 
 const MOST: Duration = Duration::from_secs(5);
 
