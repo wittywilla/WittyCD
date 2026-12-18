@@ -57,7 +57,7 @@ fn main() -> ExitCode {
 
 /// The module: what it answers.
 fn module(st: Arc<State>) -> Module {
-    let (sweep, busy, desc, source, check) = (st.clone(), st.clone(), st.clone(), st.clone(), st.clone());
+    let (sweep, busy, desc, source, check, ident) = (st.clone(), st.clone(), st.clone(), st.clone(), st.clone(), st.clone());
     Module::new()
         .routes(routes::router(st))
         .start(move |_| {
@@ -82,6 +82,10 @@ fn module(st: Arc<State>) -> Module {
         .source(routes::SOURCE, move |cx, req| {
             let st = source.clone();
             async move { routes::do_source(&CxServer(&cx), &st, &req).await }
+        })
+        .command(routes::IDENTIFY, move |cx, q| {
+            let st = ident.clone();
+            async move { routes::do_identify_command(&CxServer(&cx), &st, &q).await }
         })
         .check(routes::CHECK, move |_| {
             let st = check.clone();

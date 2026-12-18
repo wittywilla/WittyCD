@@ -128,11 +128,9 @@
   ],
   "commands": [
     {
-      "op": "wittycd.identify",
+      "op": "wittycd:identify",
       "label": "Use these names",
       "description": "Audio CDs: an administrator uses a MusicBrainz release's names for a disc (item); params.release \"\" goes back to the disc's own names.",
-      "call": "identifyCd",
-      "body": "{\"releaseId\":\"{release}\"}",
       "params": [
         {
           "name": "release",

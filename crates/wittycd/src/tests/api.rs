@@ -7,7 +7,7 @@
 use super::util::{DISC, Fake, REL, Stub, releases};
 use crate::{
     lookup::Client,
-    routes::{self, State, do_cover, do_get, do_identify, do_matches, do_put_settings, do_settings, do_source},
+    routes::{self, State, do_cover, do_get, do_identify, do_identify_command, do_matches, do_put_settings, do_settings, do_source},
 };
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -101,6 +101,34 @@ async fn identify_goes_back_to_the_discs_own_names() {
     assert_eq!(p.status, 502, "{p:?}");
 }
 
+/// The page command: the disc takes a release's names and the page refreshes; a release that isn't
+/// an id is the field's error (200, the form stays open); only an administrator, and only for a
+/// disc.
+#[tokio::test]
+async fn the_identify_command_answers_as_a_page_command_does() {
+    let (st, _stub) = state();
+    let s = Fake::with_disc(1, true);
+    let ask = |item: Option<&str>, release: Value| witty::module::CommandRequest {
+        screen: "wittycd-identify".into(),
+        section: Some("matches".into()),
+        item: item.map(str::to_string),
+        params: [("release".to_string(), release)].into(),
+    };
+    let a = do_identify_command(&s, &st, &ask(Some(DISC), json!(REL))).await.unwrap();
+    assert_eq!(serde_json::to_value(&a).unwrap(), json!({"refresh": true}));
+    let last = s.asked().into_iter().rfind(|a| a.starts_with("update")).unwrap();
+    assert!(last.contains(&format!("\"wittycd.releaseId\":\"{REL}\"")), "{last}");
+    let back = do_identify_command(&s, &st, &ask(Some(DISC), json!(""))).await.unwrap();
+    assert_eq!(serde_json::to_value(&back).unwrap(), json!({"refresh": true}));
+    for bad in [json!("nonsense"), json!(7)] {
+        let a = do_identify_command(&s, &st, &ask(Some(DISC), bad)).await.unwrap();
+        assert_eq!(serde_json::to_value(&a).unwrap(), json!({"errors": {"release": "That isn't a MusicBrainz release."}}));
+    }
+    assert_eq!(problem_of(do_identify_command(&s, &st, &ask(None, json!(REL))).await).status, 400, "no disc");
+    let user = Fake::with_disc(1, false);
+    assert_eq!(problem_of(do_identify_command(&user, &st, &ask(Some(DISC), json!(REL))).await).status, 403);
+}
+
 /// The cover route sends only a picture, and only for a release id.
 #[tokio::test]
 async fn cover_is_a_picture_for_a_release() {
@@ -126,7 +154,7 @@ async fn items() {
     assert_eq!(m["title"], "Album");
     assert_eq!(m["subtitle"], "Band · 1999 · disc 1 of 2");
     assert_eq!(m["badges"], json!(["Exact"]));
-    assert_eq!(m["action"]["op"], "wittycd.identify");
+    assert_eq!(m["action"]["op"], "wittycd:identify");
     assert_eq!(m["action"]["item"], "5");
     assert_eq!(m["action"]["params"]["release"], REL);
     assert_eq!(ans.items[1]["action"]["params"]["release"], "", "the disc's own names");

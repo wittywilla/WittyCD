@@ -24,7 +24,7 @@ use tokio::sync::{Semaphore, mpsc};
 use witty::{
     Cx, Problem,
     host::{Item, ItemPatch},
-    module::{SourceAnswer, SourceRequest},
+    module::{CommandAnswer, CommandRequest, SourceAnswer, SourceRequest},
     web::{Json, Router},
 };
 use witty_disc_image::{Disc, ErrorKind, SAMPLE_BYTES, SAMPLE_RATE, Severity, Stream};
@@ -35,8 +35,10 @@ pub const MODULE: &str = "wittycd";
 pub const KIND: &str = "cd";
 /// The SDUI source of matches, as the module registers it (the page calls it `wittycd.matches`).
 pub const SOURCE: &str = "matches";
-/// The SDUI command the matches' rows run, which `screens.json` binds to the route `identifyCd`.
-pub const IDENTIFY_OP: &str = "wittycd.identify";
+/// The page command the matches' rows run, as the module registers it.
+pub const IDENTIFY: &str = "identify";
+/// The same command as a page names it: `<module>:<name>`.
+pub const IDENTIFY_OP: &str = "wittycd:identify";
 /// The administrator's check of the open discs, as `witty.json` lists it.
 pub const CHECK: &str = "discs";
 /// How long finding an album may take, as before.
@@ -737,21 +739,46 @@ pub async fn do_identify<S: Server>(s: &S, st: &Arc<State>, id: &str, body: &[u8
         return Err(problem(400, "expected a JSON body with releaseId"));
     }
     let b: IdentifyBody = serde_json::from_slice(body).map_err(|_| problem(400, "expected a JSON body with releaseId"))?;
+    let (it, d) = use_names(s, st, id, &b.release_id).await?;
+    let settings = s.my_settings().await.unwrap_or_default();
+    view_of(&it, &d, s.granted("transcode").await, &settings)
+}
+
+/// The page command `wittycd:identify`, which the matches' rows run: the disc (the item) takes a
+/// release's names (`params.release`), or its own with "". Answers a refresh, so the page shows
+/// the disc's new names; a release that isn't a MusicBrainz id is the field's error.
+pub async fn do_identify_command<S: Server>(s: &S, st: &Arc<State>, q: &CommandRequest) -> Result<CommandAnswer, Problem> {
+    admin(s)?;
+    let Some(id) = q.item.as_deref().filter(|i| !i.is_empty()) else {
+        return Err(problem(400, "expected the disc as the item"));
+    };
+    let release = match q.params.get("release") {
+        None => "",
+        Some(Value::String(r)) if r.is_empty() || lookup::valid_id(r) => r.as_str(),
+        Some(_) => {
+            let errors = json!({"release": "That isn't a MusicBrainz release."});
+            return Ok(BTreeMap::from([("errors".to_string(), errors)]));
+        }
+    };
+    use_names(s, st, id, release).await?;
+    Ok(BTreeMap::from([("refresh".to_string(), Value::Bool(true))]))
+}
+
+/// The disc takes a release's names, or its own with "".
+async fn use_names<S: Server>(s: &S, st: &Arc<State>, id: &str, release: &str) -> Result<(Item, Arc<Disc>), Problem> {
     let it = cd_item(s, id).await?;
     let d = open(s, st, &it).await?;
-    let patch = if b.release_id.is_empty() {
+    let patch = if release.is_empty() {
         own_names(&it, &d)
     } else {
-        let (c, toc, rel) = (st.lookup.clone(), d.toc(), b.release_id.clone());
+        let (c, toc, rel) = (st.lookup.clone(), d.toc(), release.to_string());
         let m = tokio::time::timeout(LOOKUP_TIME, blocking(move || c.release(&rel, &toc, LOOKUP_TIME)))
             .await
             .map_err(|_| problem(502, "MusicBrainz took too long to answer"))??
             .map_err(|e| problem(502, e.to_string()))?;
         release_names(&m)
     };
-    let it = s.update_item(&it.id, patch).await?;
-    let settings = s.my_settings().await.unwrap_or_default();
-    view_of(&it, &d, s.granted("transcode").await, &settings)
+    Ok((s.update_item(&it.id, patch).await?, d))
 }
 
 /// GET /cds/{id}/cover?release=: a release's cover, small, for choosing between matches, so the
@@ -776,7 +803,7 @@ pub async fn do_cover<S: Server>(s: &S, st: &Arc<State>, id: &str, release: &str
 }
 
 /// The SDUI source `wittycd.matches`: the matches for a disc (item), each choosing its names with
-/// the command `wittycd.identify`, and a row going back to the disc's own names. Only for an
+/// the command `wittycd:identify`, and a row going back to the disc's own names. Only for an
 /// administrator; empty for anyone else and when the server says no.
 pub async fn do_source<S: Server>(s: &S, st: &Arc<State>, req: &SourceRequest) -> Result<SourceAnswer, Problem> {
     let item = match req.params.get("item") {
