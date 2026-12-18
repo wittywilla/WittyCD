@@ -174,13 +174,10 @@ drives it in a headless browser with a made-up host (muted).
 
 **Open PRs:**
 
-- wittywilla/WittyCD#44 (`rust-0.10` into `testing`).
-- wittywilla/WittyMediaServer#1138 (`parity/wittycd-player`): CD-045, CD-049 and CD-051.
+- wittywilla/WittyCD#44 (`rust-0.10` into `testing`): ready for review, and CI is green on Linux, macOS and Windows at 7d67d0b.
+- The WittyMediaServer parity PRs (#1115, #1132 and #1138) are merged.
 
-**Next:**
-
-1. Check that CI on #44 and #1138 is green.
-2. Nothing else is open: every WittyCD row is done.
+**Next:** nothing. All 70 rows are `done` with a test (CD-001 to CD-059, BIM-234 to BIM-244), and no Go is left.
 
 ## Waiting on the SDK
 
