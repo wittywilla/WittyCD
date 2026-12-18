@@ -33,7 +33,8 @@ fn file_system(sectors: usize) -> Vec<u8> {
 fn module_dir() -> tempfile::TempDir {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let dir = tempfile::tempdir().unwrap();
-    for f in ["witty.json", "api.json", "settings.json", "screens.json"] {
+    std::fs::create_dir_all(dir.path().join("docs")).unwrap();
+    for f in ["witty.json", "api.json", "settings.json", "screens.json", "docs/description.md"] {
         std::fs::copy(root.join(f), dir.path().join(f)).unwrap();
     }
     let view = dir.path().join("web/dist/player");
