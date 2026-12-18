@@ -14,4 +14,4 @@ jobs:
     # The most the reusable workflow's jobs may ask for: each asks for less.
     permissions:
       contents: write
-    uses: wittywilla/WittyModule/.github/workflows/module-release.yml@f187cea963290bed0b072bbfe61860ee493d9eb1 # sdk/witty-0.10 at f187cea
+    uses: wittywilla/WittyModule/.github/workflows/module-release.yml@41ab9df9cec205264e260dab921ac91b533e1eb0 # sdk/witty-0.10 at 41ab9df
