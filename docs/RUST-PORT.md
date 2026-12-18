@@ -170,64 +170,36 @@ drives it in a headless browser with a made-up host (muted).
 
 *As of 2026-12-17.*
 
-**In flight (WIP commit, tests not yet run):** SDK pin a514288, which has `witty.media` and `extends.players[].stream`. Done so far:
-
-- `src/witty.js` is the new bridge, and `host.ts` takes the string `witty.media` answers; `canStream` is gone.
-- `witty.json` has `players[0].stream = "cdStream"`, and cdStream's default format is now WAV, so the app's player can seek with Range.
-- `engine.ts` has `discPlace`, and the view hands the disc to the app's player on `pagehide` while it plays (CD-051).
-
-Left to do:
-
-1. Update `tests/host.test.mjs`:
-   - `media` now returns a string, and there is no `canStream`.
-   - `play` gets the place from `discPlace`.
-2. Add tests:
-   - `discPlace` in `tests/engine.test.mjs`.
-   - In `scripts/test-web.mjs`: `players[0].stream === 'cdStream'`.
-   - In Rust: cdStream with no format answers WAV with ranges.
-3. Run `cargo test`, clippy, `npm test`, `witty check --strict` and `witty test`.
-4. Flip CD-051, CD-045 and CD-049 in `docs/port-notes/module.md` and in a WittyMediaServer parity PR.
-5. Ask module-sdk to confirm that the host fills a stream route's item into its single path parameter (`{id}`).
+**In flight:** nothing is uncommitted. `rust-0.10` is pushed, on the SDK at `dcf5cd0` and Rust 1.96.
 
 **Open PRs:**
 
-- wittywilla/WittyCD#44 (`rust-0.10` into `testing`)
-- wittywilla/WittyMediaServer#1115 and #1132 (all parity rows) are merged.
+- wittywilla/WittyCD#44 (`rust-0.10` into `testing`).
+- WittyMediaServer: the parity PR for CD-045, CD-049 and CD-051 (see the PR list).
 
 **Next:**
 
-1. Check that CI is green on #44.
-2. When the SDK ships `witty.media` and `extends.players[].stream`:
-   - Pin to the new commit.
-   - Add `"stream": "cdStream"` to `extends.players[0]` in `witty.json`.
-   - Take the stream and cover addresses from `witty.media` in `src/host.ts`.
-3. Then finish CD-051, which brings back CD-045 and CD-049. Flip all three in `docs/port-notes/module.md` and in a WittyMediaServer parity PR.
+1. `witty test` fails at dcf5cd0 because of an SDK bug, reported to module-sdk. The conformance check wraps a `$ref`'d schema with `components`, which the new validator refuses. When it's fixed, pin the fix.
+2. module-sdk is to confirm that the app's player fills the item into `cdStream`'s single path parameter, `{id}`.
+3. Check that CI on #44 is green.
 
 ## Waiting on the SDK
 
-The module is built on the SDK at `bc41817` (`sdk/witty-0.10`, the one SDK branch): `witty` in `Cargo.toml` and
-both workflows are pinned there. With it, `witty check --strict` and `witty test` pass.
+The module is built on the SDK at `dcf5cd0` (`sdk/witty-0.10`). `witty` in `Cargo.toml` and both workflows are pinned there, and Rust is 1.96 (`rust-toolchain.toml`, `rust-version`).
 
-Landed in bc41817 and used:
+- **transcode `route`, `file` and `output`**:
+  - The compressed (AAC) stream is `route {operationId: "cdStream"}` with profile `audio-hls`.
+  - A sheet's MP3 or other sound file becomes FLAC through `file` and `output {flac, 44100, 16, 2, to: "data:<path>"}`.
+  - These make CD-034, CD-035 and BIM-238 done.
+- **`ItemFile.path`**: a sheet's audio in a folder of its own is found.
+- **`witty.media`**: the stream and cover addresses. The bridge answers a string.
+- **`extends.players[].stream = "cdStream"`**: the app's own player plays the disc.
+  - With no format, `cdStream` answers WAV, so that player can seek with `Range`. The view always names its format.
+  - Leaving the view while it plays (`pagehide`) hands the disc to that player with `witty.play`, at its place on the whole disc (`discPlace`). "Play on another device" does the same and pauses the view.
+  - The visualizer and Play On are that player's. This makes CD-051 done, and CD-045 and CD-049 with it.
+- **scan identify `files`**: not used. Identify can't read the sheet, so the group joins a sheet and the image of its name instead.
 
-- **transcode `route`, `file` and `output`**, built as the SDK's typed `TranscodeRequest`, so the build checks
-  their shape. The compressed (AAC) stream is `route {operationId: "cdStream"}` with profile `audio-hls`
-  (`routes.rs::compressed_request`). FLAC of a sheet's MP3 or other sound file is `file` with
-  `output {flac, 44100, 16, 2, to: "data:<path>"}` (`host.rs::foreign_request`). CD-034, CD-035 and BIM-238 are done.
-- **`ItemFile.path`**: the engine sees an item's files by their path relative to the item, so a sheet's audio
-  in a folder of its own is found (`discs.rs::files_of`).
-
-Not used, by choice:
-
-- **scan identify `files`**: a sheet could claim the sound files it names, but identify can't read the sheet,
-  so the group joins a sheet and the image of its name instead, and per-track WAV files are scanned as songs.
-
-Still waiting (not in bc41817):
-
-- **`witty.media` and `extends.players[].stream`** (`src/host.ts`): the player's stream address, and playing on
-  in the app's own player. Until then the view hands the disc to the app's player. CD-051, and with it CD-045
-  and CD-049, stay partial. When they land, add `"stream": "cdStream"` to `extends.players[0]` in `witty.json`
-  and take the stream address from `witty.media`.
+**Decision:** `cdStream` keeps `{id}` as its one path parameter, the item, like every other route. The SDK says a stream route "takes the item (a query parameter or in its path)". Renaming only this route would make it unlike the others.
 
 ## Windows handoff
 

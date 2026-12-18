@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 WittyWilla and contributors
-// The bridge as the player uses it (src/host.ts): which operation each thing asks, with what, and that
-// a bridge without media addresses (before the SDK has them) says so instead of failing oddly.
+// The bridge as the player uses it (src/host.ts): which operation each thing asks, and with what.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { hostOf } from '../src/host.ts'
@@ -67,14 +66,11 @@ test('each part asks its own route, with its id in the path', async () => {
   ])
 })
 
-test('the stream and covers come from media addresses, and a bridge without them says so', async () => {
+test('the stream and covers are media addresses, which the bridge answers as text', async () => {
   const asked = []
-  const h = hostOf(bridge({ media: async (op, args) => { asked.push([op, args]); return { url: `https://host/${op}` } } }))
-  assert.equal(h.canStream, true)
+  const h = hostOf(bridge({ media: async (op, args) => { asked.push([op, args]); return `https://host/${op}` } }))
+  assert.equal('canStream' in h, false)
   assert.equal(await h.stream('7', { format: 'flac' }), 'https://host/cdStream')
   assert.equal(await h.cover('7', 'r'), 'https://host/cdCover')
   assert.deepEqual(asked, [['cdStream', { path: { id: '7' }, query: { format: 'flac' } }], ['cdCover', { path: { id: '7' }, query: { release: 'r' } }]])
-  const old = hostOf(bridge())
-  assert.equal(old.canStream, false)
-  await assert.rejects(old.stream('7', { format: 'flac' }), /can’t play discs in this view yet/)
 })

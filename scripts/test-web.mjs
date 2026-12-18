@@ -51,7 +51,9 @@ test('witty.json declares the view the build makes, and the page holds nothing a
 test('the view is the player of audio CDs, and plays on in the app’s own player', () => {
   const manifest = json('witty.json')
   const players = manifest.extends?.players ?? []
-  assert.ok(players.some((p) => p.view === 'player' && p.mediaKinds.includes('cd')), 'extends.players has the view for cd')
+  assert.ok(players.some((p) => p.view === 'player' && p.mediaKinds.includes('cd') && p.stream === 'cdStream'), 'extends.players has the view for cd, and the app’s player streams cdStream')
+  assert.match(page, /addEventListener\('pagehide'/, 'leaving the view hands the disc over')
+  assert.match(page, /playInApp\([^)]*discPlace\(/, 'at its place on the whole disc')
 })
 
 test('every route the page calls is one api.json documents, for the right people, with the parameters it sends', () => {

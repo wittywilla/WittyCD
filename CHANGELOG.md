@@ -9,6 +9,7 @@ What changed in WittyCD, newest first. What changed before it had a repository o
 
 - **Written in Rust, for WittyMediaServer 0.10.** Module API 7. The engine (`witty-cd`) and the module are Rust, the CD player is a view, and one program is the module and the command-line tool. No Go is left.
 - **Looking up an album happens in the module**, through the server's egress proxy. The engine has no network code, and a test says so.
+- The disc plays on in the app's own player when you leave the CD player, at the same place on the disc, and that player's visualizer and Play On work with it.
 - The compressed (AAC) sound quality and splitting a sheet's MP3 or other sound file work through the host's `transcode` (SDK bc41817); a sheet's audio in a folder of its own is found by its path.
 
 ### Changed and fixed

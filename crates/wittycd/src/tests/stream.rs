@@ -61,7 +61,13 @@ fn queries_say_what_is_asked() {
         .unwrap();
     assert_eq!((p.tracks, p.loops, p.deemphasis, p.format, p.start), (Some(vec![3, 1]), 2, false, routes::Format::Wav, 44100));
     let d = StreamQuery::default().program().unwrap();
-    assert_eq!((d.tracks, d.loops, d.deemphasis, d.format, d.start), (None, 1, true, routes::Format::Flac, 0));
+    assert_eq!(
+        (d.tracks, d.loops, d.deemphasis, d.format, d.start),
+        (None, 1, true, routes::Format::Wav, 0),
+        "the app's own player asks with no format"
+    );
+    let f = StreamQuery { format: "flac".into(), ..Default::default() }.program().unwrap();
+    assert_eq!(f.format, routes::Format::Flac);
     for bad in [
         StreamQuery { tracks: "a".into(), ..Default::default() },
         StreamQuery { format: "mp3".into(), ..Default::default() },
@@ -93,6 +99,11 @@ async fn wav_answers_byte_ranges() {
     assert_eq!(r.status().as_u16(), 206);
     assert_eq!(h(&r, "content-range"), format!("bytes 0-43/{size}"));
     assert_eq!(body(r).await, whole[..44]);
+
+    // The app's own player (extends.players' stream) asks with no format, and seeks the same way (CD-051).
+    let r = get(&s, &st, &q("", ""), Some("bytes=44-51")).await;
+    assert_eq!((r.status().as_u16(), h(&r, "content-type")), (206, "audio/wav"));
+    assert_eq!(body(r).await, whole[44..52]);
 
     // Into the middle, across the host's 256 KiB blocks.
     let (a, b) = (300_000usize, 700_001usize);
@@ -150,7 +161,7 @@ async fn flac_from_a_sample() {
         assert_eq!(&b[..4], b"fLaC");
         (u64::from(b[21] & 0x0f) << 32) | u64::from(u32::from_be_bytes([b[22], b[23], b[24], b[25]]))
     };
-    let r = get(&s, &st, &q("", ""), Some("bytes=10-20")).await;
+    let r = get(&s, &st, &q("flac", ""), Some("bytes=10-20")).await;
     assert_eq!(r.status().as_u16(), 200, "a FLAC stream ignores ranges");
     assert_eq!((h(&r, "content-type"), h(&r, "accept-ranges"), h(&r, "cache-control")), ("audio/flac", "none", "no-store"));
     assert_eq!(h(&r, "x-wms-samples"), TOTAL.to_string());

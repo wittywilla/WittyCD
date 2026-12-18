@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  CD_RATE, SECTOR_SAMPLES, KEYS, announcement, clock, displayTitle, identifyLabel, keyAction, layout, lengthOf, loopsFor, nextRepeat, nextTimeMode,
+  CD_RATE, SECTOR_SAMPLES, KEYS, announcement, clock, discPlace, displayTitle, identifyLabel, keyAction, layout, lengthOf, loopsFor, nextRepeat, nextTimeMode,
   offersCompressed, placeAt, playableFormat, programAdd, programRemove, repeatLabel, repeatText, sampleOfLba, shuffled, spoken, startOfDisc,
   streamQuery, timeDisplay,
 } from '../src/engine.ts'
@@ -158,4 +158,13 @@ test('the admin’s button says what finding the album will do (CD-050)', () => 
   assert.equal(identifyLabel({}), 'Find this album')
   assert.equal(identifyLabel({ lookup: 'ask', matches: 3 }), 'Choose from 3 matches')
   assert.equal(identifyLabel({ lookup: 'matched' }), 'Change album')
+})
+
+test('the app’s player is handed the place on the whole disc, whatever the view plays (CD-051)', () => {
+  const d = disc()
+  const [t1, t2] = d.tracks
+  assert.equal(discPlace(d, t1, 0), 150 * SECTOR_SAMPLES / CD_RATE, 'track 1 starts after its two-second pregap')
+  assert.equal(discPlace(d, t2, 5), 1575 * SECTOR_SAMPLES / CD_RATE + 5)
+  assert.equal(discPlace(d, t2, -1), 1575 * SECTOR_SAMPLES / CD_RATE, 'a pregap is its track’s index 1')
+  assert.equal(discPlace(d, null, 9), 0, 'nothing playing is the start')
 })

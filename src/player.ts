@@ -6,7 +6,7 @@
 // the module lays the stream out (engine.ts).
 //
 // The element is the view's own. When someone leaves the view while it plays, the view hands the
-// disc to the app's own player (witty.play), which plays cdStream through extends.players' stream,
+// disc to the app's own player (through host.ts), which plays cdStream through extends.players' stream,
 // so nothing here needs to outlive the page.
 //
 // Progress: the old web app saved the place on the disc every 14 seconds and forgot it on Stop. The
