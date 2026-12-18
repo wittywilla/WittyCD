@@ -1467,7 +1467,7 @@ dependencies = [
 [[package]]
 name = "witty-disc-image"
 version = "0.5.0"
-source = "git+https://github.com/wittywilla/WittyDisc?rev=9ed79664600ee6168d5d1469c22004b55b040a36#9ed79664600ee6168d5d1469c22004b55b040a36"
+source = "git+https://github.com/wittywilla/WittyDisc?rev=85be2f2#85be2f2a66ffc1c936c1c124b949073e67d6d807"
 dependencies = [
  "base64 0.22.1",
  "miniz_oxide",
