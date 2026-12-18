@@ -171,7 +171,7 @@ pub struct CdView {
     /// Its year; left out when it isn't known.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub year: Option<i64>,
-    /// The item's poster, for the Host API's images; empty for none.
+    /// The item's poster picture id (`getPicture`, or /api/v2/pictures/<id> in an app); empty for none.
     pub poster: String,
     /// cue, toc, ccd, nrg, chd or raw.
     pub format: String,
@@ -258,7 +258,7 @@ pub fn view_of(it: &Item, d: &Arc<Disc>, aac: bool, settings: &BTreeMap<String, 
         title: it.title.clone(),
         artist: artist.clone(),
         year: it.year,
-        poster: it.poster.clone().unwrap_or_default(),
+        poster: it.pictures.as_ref().and_then(|p| p.poster.clone()).unwrap_or_default(),
         format: d.format.clone(),
         disc_id: toc.music_brainz_id(),
         cddb_id: toc.cddb_id(),
