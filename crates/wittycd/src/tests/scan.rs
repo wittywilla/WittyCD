@@ -68,7 +68,13 @@ fn an_iso_or_img_of_only_cd_audio_is_an_audio_cd() {
         assert!(claim, "{name}");
         assert!(read < 2 << 20, "{name}: read {read} bytes of a {} byte file", 600 * 2352);
     }
-    let i = Identify { library: "1".into(), kind: "music".into(), path: "Band - Album.iso".into(), size: Some(600 * 2352), ..Default::default() };
+    let i = Identify {
+        library: "1".into(),
+        kind: "music".into(),
+        path: "Band - Album.iso".into(),
+        size: Some(600 * 2352),
+        ..Default::default()
+    };
     let mem = Arc::new(Mem { bytes: tone(0, 600), read: AtomicU64::new(0) });
     let got = identify(&i, Some(mem));
     assert_eq!((got.title.as_deref(), got.kind.as_deref()), (Some("Album"), Some("cd")));
@@ -138,7 +144,13 @@ fn a_failed_read_leaves_an_iso_and_keeps_an_img() {
             Err(io::Error::other("the host said no"))
         }
     }
-    let i = |path: &str| Identify { library: "1".into(), kind: "music".into(), path: path.into(), size: Some(600 * 2352), ..Default::default() };
+    let i = |path: &str| Identify {
+        library: "1".into(),
+        kind: "music".into(),
+        path: path.into(),
+        size: Some(600 * 2352),
+        ..Default::default()
+    };
     assert!(!identify(&i("a.iso"), Some(Arc::new(Broken))).claim);
     assert!(identify(&i("a.img"), Some(Arc::new(Broken))).claim);
 }

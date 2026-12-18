@@ -132,8 +132,9 @@ async fn the_check_of_open_discs() {
 async fn scan_identify_and_describe() {
     use crate::scan::{describe, group_of, identify};
     use witty::module::Identify;
-    let i =
-        |path: &str, kind: &str| identify(&Identify { library: "1".into(), kind: kind.into(), path: path.into(), ..Default::default() }, None);
+    let i = |path: &str, kind: &str| {
+        identify(&Identify { library: "1".into(), kind: kind.into(), path: path.into(), ..Default::default() }, None)
+    };
     let a = i("Band/Band - Album.cue", "music");
     assert!(a.claim);
     assert_eq!((a.kind.as_deref(), a.title.as_deref()), (Some("cd"), Some("Album")));
