@@ -73,7 +73,8 @@ export function hostOf(b: Bridge): Host {
     tv: b.hello.platform === 'tvos' || b.hello.platform === 'androidtv',
     params: { item: String(p.item ?? ''), play: String(p.play ?? '') === '1', track: Number.isFinite(track) ? track : undefined },
     disc: async (id) => (await b.call('getCd', { path: { id: s(id) } })) as CdDisc,
-    stream: (id, query) => b.media('cdStream', { path: { id: s(id) }, query }),
+    // extends.players' stream: the host fills only a parameter named item.
+    stream: (id, query) => b.media('cdStream', { path: { item: s(id) }, query }),
     compressed: async (id, o) => ((await b.call('cdCompressed', { path: { id: s(id) }, body: o })) as { url: string }).url,
     graphics: async (id, from, sectors) => {
       const r = (await b.call('cdGraphics', { path: { id: s(id) }, query: { from: String(from), sectors: String(sectors), encoding: 'base64' } })) as { data?: string }

@@ -170,7 +170,7 @@ drives it in a headless browser with a made-up host (muted).
 
 *As of 2026-12-17.*
 
-**In flight:** nothing is uncommitted. `rust-0.10` is pushed, on the SDK at `dcf5cd0` and Rust 1.96.
+**In flight:** nothing is uncommitted. `rust-0.10` is pushed, on the SDK at `f187cea` and Rust 1.96. `witty check --strict` and `witty test` pass.
 
 **Open PRs:**
 
@@ -179,13 +179,12 @@ drives it in a headless browser with a made-up host (muted).
 
 **Next:**
 
-1. `witty test` fails at dcf5cd0 because of an SDK bug, reported to module-sdk. The conformance check wraps a `$ref`'d schema with `components`, which the new validator refuses. When it's fixed, pin the fix.
-2. module-sdk is to confirm that the app's player fills the item into `cdStream`'s single path parameter, `{id}`.
-3. Check that CI on #44 is green.
+1. Check that CI on #44 and #1138 is green.
+2. Nothing else is open: every WittyCD row is done.
 
 ## Waiting on the SDK
 
-The module is built on the SDK at `dcf5cd0` (`sdk/witty-0.10`). `witty` in `Cargo.toml` and both workflows are pinned there, and Rust is 1.96 (`rust-toolchain.toml`, `rust-version`).
+The module is built on the SDK at `f187cea` (`sdk/witty-0.10`). `witty` in `Cargo.toml` and both workflows are pinned there, and Rust is 1.96 (`rust-toolchain.toml`, `rust-version`).
 
 - **transcode `route`, `file` and `output`**:
   - The compressed (AAC) stream is `route {operationId: "cdStream"}` with profile `audio-hls`.
@@ -199,7 +198,7 @@ The module is built on the SDK at `dcf5cd0` (`sdk/witty-0.10`). `witty` in `Carg
   - The visualizer and Play On are that player's. This makes CD-051 done, and CD-045 and CD-049 with it.
 - **scan identify `files`**: not used. Identify can't read the sheet, so the group joins a sheet and the image of its name instead.
 
-**Decision:** `cdStream` keeps `{id}` as its one path parameter, the item, like every other route. The SDK says a stream route "takes the item (a query parameter or in its path)". Renaming only this route would make it unlike the others.
+**Decision:** `cdStream` is `/cds/{item}/stream`, while every other route takes `{id}`. The host fills a player's stream route only through a parameter named `item` (module-sdk, and EXTENSION-POINTS.md under Players). `witty check` will refuse a stream route without one (WM1020).
 
 ## Windows handoff
 

@@ -46,7 +46,7 @@
         }
       }
     },
-    "/cds/{id}/stream": {
+    "/cds/{item}/stream": {
       "get": {
         "operationId": "cdStream",
         "summary": "The disc's audio as one gapless stream: the whole disc, or tracks in a chosen order, any number of times.",
@@ -54,10 +54,10 @@
         "x-witty-auth": "user",
         "parameters": [
           {
-            "name": "id",
+            "name": "item",
             "in": "path",
             "required": true,
-            "description": "The disc's item.",
+            "description": "The disc's item. The app's own player fills it (extends.players' stream).",
             "schema": {
               "type": "string",
               "maxLength": 64

@@ -72,5 +72,5 @@ test('the stream and covers are media addresses, which the bridge answers as tex
   assert.equal('canStream' in h, false)
   assert.equal(await h.stream('7', { format: 'flac' }), 'https://host/cdStream')
   assert.equal(await h.cover('7', 'r'), 'https://host/cdCover')
-  assert.deepEqual(asked, [['cdStream', { path: { id: '7' }, query: { format: 'flac' } }], ['cdCover', { path: { id: '7' }, query: { release: 'r' } }]])
+  assert.deepEqual(asked, [['cdStream', { path: { item: '7' }, query: { format: 'flac' } }], ['cdCover', { path: { id: '7' }, query: { release: 'r' } }]])
 })

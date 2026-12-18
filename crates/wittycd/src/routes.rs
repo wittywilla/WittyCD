@@ -592,7 +592,7 @@ pub fn compressed_request(id: &str, b: &CompressedBody) -> Value {
         query.insert("deemphasis".into(), d.to_string());
     }
     let r = TranscodeRequest {
-        route: Some(RouteSource { operation_id: "cdStream".into(), path: [("id".to_string(), id.to_string())].into(), query }),
+        route: Some(RouteSource { operation_id: "cdStream".into(), path: [("item".to_string(), id.to_string())].into(), query }),
         profile: TranscodeRequestProfile::AudioHls,
         start: b.start.filter(|s| *s > 0).map(|s| s as f64 / SAMPLE_RATE as f64),
         ..Default::default()
@@ -944,7 +944,7 @@ pub fn router(state: Arc<State>) -> Router {
             get(|cx: Cx, St(st): S, Path(id): Path<String>| async move { do_get(&CxServer(&cx), &st, &id).await.map(Json) }),
         )
         .route(
-            "/cds/{id}/stream",
+            "/cds/{item}/stream",
             get(|cx: Cx, St(st): S, Path(id): Path<String>, Query(q): Query<StreamQuery>, h: HeaderMap| async move {
                 do_stream(&CxServer(&cx), &st, &id, &q, &h).await
             }),

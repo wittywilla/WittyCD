@@ -19,4 +19,4 @@ jobs:
   ci:
     permissions:
       contents: read
-    uses: wittywilla/WittyModule/.github/workflows/module-ci.yml@dcf5cd087a2e8b5e82685e83d6616bb5ff2f564f # sdk/witty-0.10 at dcf5cd0
+    uses: wittywilla/WittyModule/.github/workflows/module-ci.yml@f187cea963290bed0b072bbfe61860ee493d9eb1 # sdk/witty-0.10 at f187cea

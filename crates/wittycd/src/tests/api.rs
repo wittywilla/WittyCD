@@ -186,6 +186,7 @@ async fn compressed_is_made_from_the_stream_route() {
     assert_eq!(a, json!({"url": "/hls/x/index.m3u8", "session": "s1"}));
     let sent = s.transcodes.lock().unwrap()[0].clone();
     assert_eq!(sent["route"]["operationId"], "cdStream");
+    assert_eq!(sent["route"]["path"], json!({"item": DISC}), "the stream route's item, as the app's player fills it");
     assert_eq!(sent["route"]["query"], json!({"format": "wav", "tracks": "2,3", "loops": "2", "deemphasis": "0"}));
     assert_eq!(sent["profile"], "audio-hls");
     assert_eq!(sent["start"], json!(1.0));
