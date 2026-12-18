@@ -921,12 +921,12 @@ pub async fn run_discs_check(st: &Arc<State>) -> witty::module::CheckResult {
 
 // ---------------------------------------------------------------- settings
 
-/// GET /settings/me
+/// GET /preferences/me
 pub async fn do_settings<S: Server>(s: &S) -> Result<Value, Problem> {
     Ok(json!({ "values": s.my_settings().await? }))
 }
 
-/// PUT /settings/me
+/// PUT /preferences/me
 pub async fn do_put_settings<S: Server>(s: &S, body: &Value) -> Result<(), Problem> {
     let values = body.get("values").and_then(Value::as_object).ok_or_else(|| problem(400, "expected a JSON body with values"))?;
     s.put_my_settings(values.iter().map(|(k, v)| (k.clone(), v.clone())).collect()).await
@@ -983,7 +983,7 @@ pub fn router(state: Arc<State>) -> Router {
             post(|cx: Cx, St(st): S, Path(id): Path<String>| async move { do_check(&CxServer(&cx), &st, &id).await.map(Json) }),
         )
         .route(
-            "/settings/me",
+            "/preferences/me",
             get(|cx: Cx| async move { do_settings(&CxServer(&cx)).await.map(Json) }).merge(put(
                 |cx: Cx, Json(b): Json<Value>| async move { do_put_settings(&CxServer(&cx), &b).await.map(|()| StatusCode::NO_CONTENT) },
             )),

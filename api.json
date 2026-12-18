@@ -485,7 +485,7 @@
         }
       }
     },
-    "/settings/me": {
+    "/preferences/me": {
       "get": {
         "operationId": "getMySettings",
         "summary": "What this person has set for the player, with the defaults.",
