@@ -74,7 +74,7 @@ fn module(st: Arc<State>) -> Module {
             }
         })
         .busy(move || busy.slots.available_permits() < routes::STREAM_SLOTS)
-        .identify(|_, i| async move { Ok(scan::identify(&i)) })
+        .identify(|cx, i| async move { identify(&cx, i).await })
         .describe(move |cx, d| {
             let st = desc.clone();
             async move { describe(&cx, &st, &d).await }
@@ -87,6 +87,23 @@ fn module(st: Arc<State>) -> Module {
             let st = check.clone();
             async move { Ok(routes::run_discs_check(&st).await) }
         })
+}
+
+/// scanIdentify. A bare image is read through `readScanFile` to see whether it is an audio CD
+/// (LIB-022); everything else is judged by its name.
+async fn identify(cx: &Cx, i: witty::module::Identify) -> Result<witty::module::Identified, Problem> {
+    if !scan::needs_reading(&i) {
+        return Ok(scan::identify(&i, None));
+    }
+    let read: Arc<dyn scan::ScanRead> = Arc::new(host::HostScanReader {
+        host: cx.host().clone(),
+        library: i.library.clone(),
+        path: i.path.clone(),
+        rt: tokio::runtime::Handle::current(),
+    });
+    tokio::task::spawn_blocking(move || scan::identify(&i, Some(read)))
+        .await
+        .map_err(|_| Problem::new(500, "WM3004", "Something went wrong", "the scan's reader stopped"))
 }
 
 /// scanDescribe: what the disc says about itself, read as the module.

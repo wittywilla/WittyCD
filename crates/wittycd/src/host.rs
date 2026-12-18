@@ -135,6 +135,38 @@ impl ReadFile for HostReader {
     }
 }
 
+/// Reads the file a scan asked about through `readScanFile`, from the engine's worker thread.
+pub struct HostScanReader {
+    pub host: HostClient,
+    pub library: String,
+    pub path: String,
+    pub rt: tokio::runtime::Handle,
+}
+
+impl crate::scan::ScanRead for HostScanReader {
+    fn read(&self, off: u64, len: u64) -> io::Result<Vec<u8>> {
+        let len = len.min(crate::scan::SCAN_READ_MAX);
+        if len == 0 {
+            return Ok(vec![]);
+        }
+        let q = witty::host::ReadScanFileParams {
+            library: self.library.clone(),
+            path: self.path.clone(),
+            range: format!("bytes={off}-{}", off + len - 1),
+        };
+        self.rt.block_on(async {
+            let r = match self.host.read_scan_file(&q, HeaderMap::new()).await {
+                Ok(r) => r,
+                // Past the end: nothing more to read.
+                Err(p) if p.status == 416 => return Ok(vec![]),
+                Err(p) => return Err(io::Error::other(p.to_string())),
+            };
+            let limit = usize::try_from(len).unwrap_or(usize::MAX);
+            read_limited(r.into_body(), limit).await
+        })
+    }
+}
+
 /// Reads at most `limit` bytes of a body, stopping there.
 async fn read_limited(body: axum::body::Body, limit: usize) -> io::Result<Vec<u8>> {
     use tokio_stream::StreamExt;

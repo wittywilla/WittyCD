@@ -133,13 +133,14 @@ async fn scan_identify_and_describe() {
     use crate::scan::{describe, group_of, identify};
     use witty::module::Identify;
     let i =
-        |path: &str, kind: &str| identify(&Identify { library: "1".into(), kind: kind.into(), path: path.into(), ..Default::default() });
+        |path: &str, kind: &str| identify(&Identify { library: "1".into(), kind: kind.into(), path: path.into(), ..Default::default() }, None);
     let a = i("Band/Band - Album.cue", "music");
     assert!(a.claim);
     assert_eq!((a.kind.as_deref(), a.title.as_deref()), (Some("cd"), Some("Album")));
     assert_eq!(a.group, Some(group_of("Band/Band - Album.bin")), "a sheet and its image are one item");
     assert!(i("x/a.CHD", "discs").claim && i("x/a.nrg", "").claim && i("x/a.bin", "music").claim);
-    assert!(!i("x/a.iso", "music").claim, "a .iso is left to the host");
+    assert!(!i("x/a.iso", "music").claim, "a .iso that can't be read is left to the host");
+    assert!(i("x/a.img", "music").claim, "a .img that can't be read is taken by its name");
     assert!(!i("x/._a.cue", "music").claim, "a resource fork isn't a disc");
     assert!(!i("x/a.cue", "movies").claim, "another kind of library");
     assert!(!i("x/a.txt", "music").claim);

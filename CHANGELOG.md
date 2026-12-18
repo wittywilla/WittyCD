@@ -18,6 +18,7 @@ What changed in WittyCD, newest first. What changed before it had a repository o
 - Streams: WAV and plain samples answer byte ranges; FLAC starts from any sample.
 - At most four discs stay open, each let go of after five idle minutes; images are read in blocks of 256 KiB through a bounded cache.
 - The matches route says when every match is one album (`sameAlbum`).
+- **The library scan reads a sheetless `.iso` or `.img`** (through the host's `readScanFile`, a few small parts of it) to tell an audio CD from a DVD or a data disc. A `.iso` that holds only CD audio is an audio CD; one of a file system is left to the server and the other disc modules. A `.img` is kept unless it's plainly not a CD's (bigger than any CD, or a file system of 2048-byte sectors), so a CloneCD image stays with its `.ccd`. A file bigger than a CD is never read.
 
 ### Developer notes
 

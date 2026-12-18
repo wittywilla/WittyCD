@@ -12,7 +12,7 @@ Plays images of audio CDs in [WittyMediaServer](https://github.com/wittywilla/Wi
 
 ## What it does
 
-- **Reads images:** `.cue` with `.bin`, `.wav`, `.aiff` or a single `.flac`; `.toc`; `.ccd` with `.img`; `.nrg`; `.chd`; and a bare `.iso`, `.img` or `.bin` that is really audio.
+- **Reads images:** `.cue` with `.bin`, `.wav`, `.aiff` or a single `.flac`; `.toc`; `.ccd` with `.img`; `.nrg`; `.chd`; and a bare `.iso`, `.img` or `.bin` that is really audio. The library scan reads a bare `.iso` or `.img` to tell an audio CD from a DVD or a data disc, which it leaves to the server and the other disc modules.
 - **Knows the layout:** tracks, indexes, pregaps, sessions, data tracks, pre-emphasis flags, ISRCs, the barcode, CD-TEXT and CD+G.
 - **Plays without gaps.** A disc is one stream, and track changes are places in it. Chosen tracks and repeats play the same way.
 - **Streams FLAC, WAV or plain samples.** WAV and samples answer byte ranges; FLAC starts from any sample. The FLAC encoder is its own.

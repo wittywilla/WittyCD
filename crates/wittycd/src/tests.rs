@@ -20,5 +20,6 @@ mod engine;
 mod itemfs;
 mod lookup;
 mod manifest;
+mod scan;
 mod stream;
 mod util;
