@@ -20,7 +20,7 @@ ureq = { version = "3", default-features = false, features = ["rustls-no-provide
 # TLS with ring: small, the low-end choice. Module CI installs musl-gcc for its C part.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 witty = { git = "https://github.com/wittywilla/WittyModule", rev = "41ab9df" }
-witty-disc-image = { git = "https://github.com/wittywilla/WittyDisc", rev = "9ed79664600ee6168d5d1469c22004b55b040a36", features = ["audio"] }
+witty-disc-image = { git = "https://github.com/wittywilla/WittyDisc", rev = "85be2f2", features = ["audio"] }
 
 [dev-dependencies]
 tempfile = "3"
