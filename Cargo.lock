@@ -218,7 +218,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -794,7 +794,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1016,7 +1016,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1430,7 +1430,7 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 [[package]]
 name = "witty"
 version = "0.10.0-alpha"
-source = "git+https://github.com/wittywilla/WittyModule?rev=1592897#15928971f6e63b1f5f53f42f61cbb911db09496f"
+source = "git+https://github.com/wittywilla/WittyModule?rev=41ab9df#41ab9df9cec205264e260dab921ac91b533e1eb0"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -1449,7 +1449,7 @@ dependencies = [
 [[package]]
 name = "witty-api"
 version = "0.10.0-alpha"
-source = "git+https://github.com/wittywilla/WittyModule?rev=1592897#15928971f6e63b1f5f53f42f61cbb911db09496f"
+source = "git+https://github.com/wittywilla/WittyModule?rev=41ab9df#41ab9df9cec205264e260dab921ac91b533e1eb0"
 dependencies = [
  "axum",
  "base64 0.22.1",
