@@ -1465,15 +1465,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "witty-cd"
+name = "witty-disc-image"
 version = "0.5.0"
+source = "git+https://github.com/wittywilla/WittyDisc?rev=4cac7be886f44fbe34c7c5fca321ac2d4360b33c#4cac7be886f44fbe34c7c5fca321ac2d4360b33c"
 dependencies = [
  "base64 0.22.1",
  "miniz_oxide",
  "serde",
- "serde_json",
  "sha1",
- "tempfile",
 ]
 
 [[package]]
@@ -1492,7 +1491,7 @@ dependencies = [
  "tower",
  "ureq",
  "witty",
- "witty-cd",
+ "witty-disc-image",
 ]
 
 [[package]]
