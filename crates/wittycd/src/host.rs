@@ -209,6 +209,7 @@ pub fn foreign_request(item: &str, index: i64, rel: &str) -> witty::host::Transc
             bits: Some(16),
             channels: Some(2),
             to: Some(format!("data:{rel}")),
+            append: None,
         }),
         ..Default::default()
     }
