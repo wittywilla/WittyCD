@@ -22,12 +22,7 @@ const SMALL_STACK: usize = 256 << 10;
 /// Runs `f` on a thread with [`SMALL_STACK`]; a stack overflow ends the test run, so getting here
 /// at all is the test, and what `f` asserts is the rest.
 fn on_small_stack(f: impl FnOnce() + Send + 'static) {
-    std::thread::Builder::new()
-        .stack_size(SMALL_STACK)
-        .spawn(f)
-        .unwrap()
-        .join()
-        .expect("the reader stayed within a small stack");
+    std::thread::Builder::new().stack_size(SMALL_STACK).spawn(f).unwrap().join().expect("the reader stayed within a small stack");
 }
 
 /// A TOC file whose braces nest a hundred thousand deep: passed over by counting, never by
@@ -114,12 +109,9 @@ fn cd_text_of_endless_packs_is_read_flat() {
 #[test]
 fn chd_hunks_that_point_at_each_other_are_damage_not_a_loop() {
     on_small_stack(|| {
-        let img = ChdImage {
-            frames: frames_of(&chd_tone(0, 24)),
-            meta: vec![track_line(1, "AUDIO", 24, 0, "NONE", 0)],
-            ..Default::default()
-        }
-        .build();
+        let img =
+            ChdImage { frames: frames_of(&chd_tone(0, 24)), meta: vec![track_line(1, "AUDIO", 24, 0, "NONE", 0)], ..Default::default() }
+                .build();
         let src: Src = Arc::new(img.clone());
         let mut c = open_chd(src, img.len() as i64).unwrap();
         c.read_tracks().unwrap();
