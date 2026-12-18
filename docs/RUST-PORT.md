@@ -175,7 +175,7 @@ drives it in a headless browser with a made-up host (muted).
 **Open PRs:**
 
 - wittywilla/WittyCD#44 (`rust-0.10` into `testing`).
-- WittyMediaServer: the parity PR for CD-045, CD-049 and CD-051 (see the PR list).
+- wittywilla/WittyMediaServer#1138 (`parity/wittycd-player`): CD-045, CD-049 and CD-051.
 
 **Next:**
 
