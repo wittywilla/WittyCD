@@ -15,5 +15,6 @@ mod fuzz;
 mod fuzz_chd;
 mod fuzz_formats;
 mod nrg;
+mod small_stack;
 mod tocfile;
 mod wittycd;
