@@ -111,7 +111,8 @@ async fn a_sheet_and_its_image_are_one_disc_that_plays() {
         b"TITLE \"Album\"\nFILE \"ALBUM.BIN\" BINARY\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    INDEX 01 00:04:00\n"
             .to_vec();
     let item = vec![("Band/Band - Album.cue".to_owned(), sheet.clone()), ("Band/album.bin".to_owned(), audio.clone())];
-    let o = Options::new(dir.path(), c.manifest.unwrap(), c.routes, commands).item_files("7", "1", "cd", "Album", item);
+    // An id of its own: item_files gives a made-up item that is there only new files.
+    let o = Options::new(dir.path(), c.manifest.unwrap(), c.routes, commands).item_files("cd-album", "1", "cd", "Album", item);
     let h = WittyHost::start(o).unwrap();
 
     h.scan_folder_file("1", "Band/album.bin", &audio);
@@ -123,7 +124,7 @@ async fn a_sheet_and_its_image_are_one_disc_that_plays() {
     assert!(!found[1].claim, "a data disc's sheet is for the other disc modules");
 
     let admin = &witty_host::people()[0];
-    let r = h.request(Some(admin), Request::get("/cds/7").body(Body::empty()).unwrap()).await.unwrap();
+    let r = h.request(Some(admin), Request::get("/cds/cd-album").body(Body::empty()).unwrap()).await.unwrap();
     let status = r.status();
     let body = axum::body::to_bytes(r.into_body(), 1 << 20).await.unwrap();
     assert_eq!(status, 200, "{}", String::from_utf8_lossy(&body));
@@ -133,7 +134,7 @@ async fn a_sheet_and_its_image_are_one_disc_that_plays() {
     let ask = CommandRequest {
         screen: "wittycd-identify".into(),
         section: Some("matches".into()),
-        item: Some("7".into()),
+        item: Some("cd-album".into()),
         params: [("release".to_owned(), json!(""))].into(),
     };
     let a = h.command(Some(admin), "identify", &ask).await.unwrap();
@@ -142,7 +143,7 @@ async fn a_sheet_and_its_image_are_one_disc_that_plays() {
     // Robin has an hour of screen time. Playing the disc is a play session of theirs at the
     // server; when the hour is used up the server ends it, and asking again is refused.
     let robin = &witty_host::people()[2];
-    let stream = || Request::get("/cds/7/stream?format=pcm").body(Body::empty()).unwrap();
+    let stream = || Request::get("/cds/cd-album/stream?format=pcm").body(Body::empty()).unwrap();
     let r = h.request(Some(robin), stream()).await.unwrap();
     assert_eq!(r.status(), 200);
     assert!(h.plays().iter().any(|p| p.1 == robin.id), "a play of Robin's: {:?}", h.plays());
