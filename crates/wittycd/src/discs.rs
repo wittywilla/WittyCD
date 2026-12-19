@@ -14,7 +14,7 @@ use std::{
     time::{Duration, Instant},
 };
 use witty::host::Item;
-use witty_disc_image::{Disc, Error, ErrorKind, is_image_name, may_be_raw};
+use witty_disc_image::{Disc, Error, is_image_name, may_be_raw};
 
 /// The most discs kept open.
 pub const MAX_OPEN: usize = 4;
