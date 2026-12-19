@@ -14,7 +14,7 @@ use std::{
     time::{Duration, Instant},
 };
 use witty::host::Item;
-use witty_disc_image::{Disc, Error, ErrorKind, is_image_name, may_be_raw};
+use witty_disc_image::{Disc, Error, is_image_name, may_be_raw};
 
 /// The most discs kept open.
 pub const MAX_OPEN: usize = 4;
@@ -75,7 +75,7 @@ impl Discs {
                 m.remove(&item.id);
             }
         }
-        let image = image_of(&files).ok_or_else(|| Error::bare(ErrorKind::Missing))?.name.clone();
+        let image = image_of(&files).ok_or_else(|| Error::missing("the item has no disc image among its files"))?.name.clone();
         let fs = Arc::new(ItemFs::new(files.clone(), reader, foreign, data));
         let disc = Arc::new(Disc::open_audio(fs, &ItemFs::path_of(&image))?);
         let mut m = self.open.lock().unwrap_or_else(|e| e.into_inner());
