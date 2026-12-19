@@ -13,6 +13,11 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 use witty::module::SourceRequest;
 
+/// A release whose "cover" is a web page.
+const NOT_A_PICTURE: &str = "11111111-2222-3333-4444-555555555555";
+/// A release with no cover.
+const NO_COVER: &str = "66666666-7777-8888-9999-000000000000";
+
 /// A state whose lookups go to a stand-in MusicBrainz that knows the disc as one release.
 fn state() -> (Arc<State>, Stub) {
     let toc = {
@@ -29,6 +34,8 @@ fn state() -> (Arc<State>, Stub) {
             (200, "application/json", serde_json::to_vec(&serde_json::from_slice::<Value>(&releases(&id)).unwrap()["releases"][0]).unwrap())
         } else if t.starts_with(&format!("/cover/release/{REL}/front-250")) {
             (200, "image/jpeg", vec![0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])
+        } else if t.starts_with(&format!("/cover/release/{NOT_A_PICTURE}/front-250")) {
+            (200, "image/jpeg", b"<html>a page, not a picture</html>".to_vec())
         } else {
             (404, "text/plain", vec![])
         }
@@ -140,6 +147,46 @@ async fn cover_is_a_picture_for_a_release() {
     let before = stub.count();
     assert_eq!(problem_of(do_cover(&s, &st, DISC, "../../etc").await).status, 404);
     assert_eq!(stub.count(), before, "a bad id never reaches the network");
+    for release in [NOT_A_PICTURE, NO_COVER] {
+        let p = problem_of(do_cover(&s, &st, DISC, release).await);
+        assert_eq!((p.status, p.detail.as_str()), (404, "no cover"), "{release}");
+    }
+    assert!(stub.count() > before, "those were asked for");
+}
+
+/// GET /cds/{id}/graphics (RT1-043): a karaoke disc's CD+G packets, 96 bytes a sector, the six
+/// low bits of each byte; from sector 0 and 7500 sectors when not said; 400 outside 0.. and
+/// 1..=45000; 404 for a disc with no graphics; base64 JSON for the view.
+#[tokio::test]
+async fn graphics_are_a_karaoke_discs_packets() {
+    use axum::body::to_bytes;
+    use routes::{GraphicsQuery, do_graphics};
+    let (st, _stub) = state();
+    let cdg: Vec<u8> = (0..super::util::SECTORS * 96).map(|i| (i % 251) as u8).collect();
+    let s = Fake::with_item(1, false, super::util::disc_item_with(DISC, false, vec![("Album.cdg".into(), cdg.clone())]));
+    let q = |from: Option<&str>, sectors: Option<&str>, encoding: &str| GraphicsQuery {
+        from: from.map(str::to_string),
+        sectors: sectors.map(str::to_string),
+        encoding: encoding.into(),
+    };
+    let r = do_graphics(&s, &st, DISC, &q(Some("10"), Some("5"), "")).await.unwrap();
+    assert_eq!(r.headers()["content-type"], "application/octet-stream");
+    let b = to_bytes(r.into_body(), 1 << 20).await.unwrap();
+    let want: Vec<u8> = cdg[10 * 96..15 * 96].iter().map(|b| b & 0x3f).collect();
+    assert_eq!(b[..], want[..]);
+    let all = do_graphics(&s, &st, DISC, &q(None, None, "base64")).await.unwrap();
+    let v: Value = serde_json::from_slice(&to_bytes(all.into_body(), 4 << 20).await.unwrap()).unwrap();
+    assert_eq!((v["from"].clone(), v["sectors"].clone()), (json!(0), json!(7500)), "the defaults");
+    use base64::prelude::{BASE64_STANDARD, Engine};
+    let data = BASE64_STANDARD.decode(v["data"].as_str().unwrap()).unwrap();
+    assert_eq!(data.len(), 7500 * 96);
+    assert_eq!(data[..96], cdg[..96].iter().map(|b| b & 0x3f).collect::<Vec<_>>()[..]);
+    for (from, sectors) in [(Some("-1"), None), (None, Some("0")), (None, Some("45001"))] {
+        assert_eq!(problem_of(do_graphics(&s, &st, DISC, &q(from, sectors, "")).await).status, 400, "{from:?} {sectors:?}");
+    }
+    assert!(do_graphics(&s, &st, DISC, &q(None, Some("45000"), "")).await.is_ok(), "45000 is allowed");
+    let plain = Fake::with_disc(1, false);
+    assert_eq!(problem_of(do_graphics(&plain, &st, DISC, &q(None, None, "")).await).status, 404, "no graphics on this disc");
 }
 
 /// Go `TestItems`: the source of matches.
@@ -210,7 +257,7 @@ async fn settings_pass_through() {
 async fn compressed_is_made_from_the_stream_route() {
     let s = Fake::with_disc(1, false);
     let b = routes::CompressedBody { tracks: Some(vec![2, 3]), loops: Some(2), start: Some(44100), deemphasis: Some("0".into()) };
-    let a = routes::do_compressed(&s, DISC, &b).await.unwrap();
+    let a = routes::do_compressed(&s, &Arc::new(State::default()), DISC, &b).await.unwrap();
     assert_eq!(a, json!({"url": "/hls/x/index.m3u8", "session": "s1"}));
     let sent = s.transcodes.lock().unwrap()[0].clone();
     assert_eq!(sent["route"]["operationId"], "cdStream");

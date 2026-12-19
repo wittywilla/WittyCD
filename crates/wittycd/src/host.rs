@@ -21,6 +21,7 @@ use witty::{
     module::Person,
     web::{HeaderMap, header},
 };
+use witty_disc_image::fs::range::{RANGE_PART, RangePart, RangeSource};
 
 /// The server, as the person who is asking.
 pub trait Server: Send + Sync {
@@ -42,6 +43,9 @@ pub trait Server: Send + Sync {
     fn reader(&self, item: &str) -> Arc<dyn ReadFile>;
     /// Makes FLAC of a sheet's sound file the engine can't read, when the module can.
     fn foreign(&self, item: &str) -> Option<Arc<dyn Foreign>>;
+    /// Starts a play session of a disc for a person (`startSession`, music): its id, and how to
+    /// end it. The server refuses one the person may not have now (screen time, the kind off).
+    fn start_play(&self, it: &Item, person: i64) -> impl Future<Output = Result<(String, crate::plays::End), Problem>> + Send;
 }
 
 /// The server, from inside a route.
@@ -81,6 +85,21 @@ impl Server for CxServer<'_> {
 
     fn reader(&self, item: &str) -> Arc<dyn ReadFile> {
         Arc::new(HostReader { host: self.0.host_as_module().clone(), item: item.into(), rt: tokio::runtime::Handle::current() })
+    }
+
+    async fn start_play(&self, it: &Item, person: i64) -> Result<(String, crate::plays::End), Problem> {
+        use witty::host::{PlayStart, PlayStartKind};
+        let host = self.0.host_as_module().clone();
+        let title = if it.title.trim().is_empty() { "Audio CD".to_string() } else { it.title.clone() };
+        let s = host.start_session(&PlayStart { kind: PlayStartKind::Music, item: Some(it.id.clone()), title, person }).await?;
+        let id = s.session.clone();
+        let rt = tokio::runtime::Handle::current();
+        let end: crate::plays::End = Box::new(move || {
+            rt.spawn(async move {
+                let _ = host.end_session(&id).await;
+            });
+        });
+        Ok((s.session, end))
     }
 
     fn foreign(&self, item: &str) -> Option<Arc<dyn Foreign>> {
@@ -135,35 +154,50 @@ impl ReadFile for HostReader {
     }
 }
 
-/// Reads the file a scan asked about through `readScanFile`, from the engine's worker thread.
+/// The library's files as a scan reads them: the host's `readScanFile`, which serves the file it
+/// sent to `scanIdentify` and the plain files beside it, at most 1 MiB a call.
 pub struct HostScanReader {
     pub host: HostClient,
     pub library: String,
-    pub path: String,
+    /// The file the host sent, and its size as the host said it.
+    pub sent: (String, Option<i64>),
     pub rt: tokio::runtime::Handle,
 }
 
-impl crate::scan::ScanRead for HostScanReader {
-    fn read(&self, off: u64, len: u64) -> io::Result<Vec<u8>> {
-        let len = len.min(crate::scan::SCAN_READ_MAX);
+impl RangeSource for HostScanReader {
+    fn read_range(&self, path: &str, off: u64, len: u64) -> io::Result<RangePart> {
+        let len = len.min(RANGE_PART);
         if len == 0 {
-            return Ok(vec![]);
+            return Ok(RangePart { bytes: vec![], total: self.size(path).unwrap_or(0) });
         }
         let q = witty::host::ReadScanFileParams {
             library: self.library.clone(),
-            path: self.path.clone(),
+            path: path.to_string(),
             range: format!("bytes={off}-{}", off + len - 1),
         };
         self.rt.block_on(async {
             let r = match self.host.read_scan_file(&q, HeaderMap::new()).await {
                 Ok(r) => r,
-                // Past the end: nothing more to read.
-                Err(p) if p.status == 416 => return Ok(vec![]),
+                // Past the end: nothing more to read, and the size, when the host says it.
+                Err(p) if p.status == 416 => return Ok(RangePart { bytes: vec![], total: self.size(path).unwrap_or(off) }),
+                Err(p) if p.status == 404 => return Err(io::ErrorKind::NotFound.into()),
                 Err(p) => return Err(io::Error::other(p.to_string())),
             };
+            let total = r
+                .headers()
+                .get(header::CONTENT_RANGE)
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| v.rsplit_once('/'))
+                .and_then(|(_, t)| t.parse::<u64>().ok());
             let limit = usize::try_from(len).unwrap_or(usize::MAX);
-            read_limited(r.into_body(), limit).await
+            let bytes = read_limited(r.into_body(), limit).await?;
+            let total = total.unwrap_or(off + bytes.len() as u64);
+            Ok(RangePart { bytes, total })
         })
+    }
+
+    fn size(&self, path: &str) -> Option<u64> {
+        (path == self.sent.0).then_some(self.sent.1).flatten().and_then(|n| u64::try_from(n).ok())
     }
 }
 

@@ -60,6 +60,8 @@ pub struct State {
     pub slots: Arc<Semaphore>,
     /// The module's data folder, when it has one.
     pub data: Option<PathBuf>,
+    /// The plays going on, which the server counts as people's music.
+    pub plays: Arc<crate::plays::Plays>,
 }
 
 impl Default for State {
@@ -69,6 +71,7 @@ impl Default for State {
             lookup: lookup::Client::default(),
             slots: Arc::new(Semaphore::new(STREAM_SLOTS)),
             data: witty::data(),
+            plays: Arc::default(),
         }
     }
 }
@@ -561,7 +564,17 @@ pub async fn do_stream<S: Server>(s: &S, st: &Arc<State>, id: &str, q: &StreamQu
     let p = q.program()?;
     let it = cd_item(s, id).await?;
     let d = open(s, st, &it).await?;
-    serve_stream(st, d, &p, headers)
+    let playing = playing(s, st, &it).await?;
+    Ok(crate::plays::guard(serve_stream(st, d, &p, headers)?, playing))
+}
+
+/// The request's part in the person's play of the disc, started at the server when it is the
+/// first. The host reading for a compressed stream keeps every play of the disc going.
+async fn playing<S: Server>(s: &S, st: &Arc<State>, it: &Item) -> Result<crate::plays::Playing, Problem> {
+    match s.person() {
+        Some(person) => st.plays.join(&it.id, person.id, || s.start_play(it, person.id)).await,
+        None => Ok(st.plays.host_read(&it.id)),
+    }
 }
 
 /// What `cdCompressed` is asked.
@@ -604,8 +617,10 @@ pub fn compressed_request(id: &str, b: &CompressedBody) -> Value {
 
 /// POST /cds/{id}/compressed: an HLS address of the program as AAC, which the host makes from
 /// the stream route (the Host API's `transcode` with `route`).
-pub async fn do_compressed<S: Server>(s: &S, id: &str, b: &CompressedBody) -> Result<Value, Problem> {
+pub async fn do_compressed<S: Server>(s: &S, st: &Arc<State>, id: &str, b: &CompressedBody) -> Result<Value, Problem> {
     let it = cd_item(s, id).await?;
+    // The play starts now; the host's reads of the stream route keep it going.
+    drop(playing(s, st, &it).await?);
     let a = s.transcode(compressed_request(&it.id, b)).await?;
     let url = a.get("url").and_then(Value::as_str).ok_or_else(|| problem(502, "the server's answer has no address"))?;
     let mut out = json!({ "url": url });
@@ -978,8 +993,8 @@ pub fn router(state: Arc<State>) -> Router {
         )
         .route(
             "/cds/{id}/compressed",
-            post(|cx: Cx, Path(id): Path<String>, Json(b): Json<CompressedBody>| async move {
-                do_compressed(&CxServer(&cx), &id, &b).await.map(Json)
+            post(|cx: Cx, St(st): S, Path(id): Path<String>, Json(b): Json<CompressedBody>| async move {
+                do_compressed(&CxServer(&cx), &st, &id, &b).await.map(Json)
             }),
         )
         .route(

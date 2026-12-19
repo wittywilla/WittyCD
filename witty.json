@@ -29,6 +29,10 @@
       "why": "Reads a disc image's files (its sheet, its audio and its CD+G) to play it. Nothing else is read."
     },
     {
+      "capability": "sessions",
+      "why": "Tells the server a person is playing a disc, so it shows in now playing and counts as their music and screen time. The server can end it."
+    },
+    {
       "capability": "transcode",
       "why": "Has the server make compressed audio of a disc for a slow connection, and FLAC of a sheet's MP3 or other sound file so the sheet can split it into tracks.",
       "optional": true
@@ -49,6 +53,11 @@
       ]
     }
   ],
+  "events": {
+    "subscribe": [
+      "session.stopped"
+    ]
+  },
   "processes": {
     "main": {
       "run": "on-demand",
@@ -93,6 +102,7 @@
         ".cue",
         ".toc",
         ".ccd",
+        ".mds",
         ".nrg",
         ".chd",
         ".iso",
