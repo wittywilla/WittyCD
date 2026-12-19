@@ -160,7 +160,8 @@ impl Plays {
         });
     }
 
-    /// The sessions going on, for tests and the check.
+    /// The sessions going on.
+    #[cfg(test)]
     pub fn sessions(&self) -> Vec<String> {
         self.lock().values().filter(|p| !p.stopped.load(Ordering::Relaxed)).map(|p| p.session.clone()).collect()
     }

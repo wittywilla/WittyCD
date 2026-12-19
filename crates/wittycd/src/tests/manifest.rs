@@ -141,16 +141,12 @@ fn sdui_file_is_current() {
     assert_eq!(src["type"], format!("{}.{}", routes::MODULE, routes::SOURCE));
     assert_eq!(src["params"][0]["name"], "item");
     assert_eq!(src["paged"], true);
-    // Its command is the one the rows run, and it calls the route that chooses the names.
+    // Its command is the one the rows run: the module's own command, which answers with a refresh.
     let cmds = ui["commands"].as_array().unwrap();
     assert_eq!(cmds.len(), 1);
     assert_eq!(cmds[0]["op"], routes::IDENTIFY_OP);
     assert_eq!(cmds[0]["params"][0]["name"], "release", "the rows' parameter");
-    assert_eq!(cmds[0]["body"], r#"{"releaseId":"{release}"}"#);
-    let call = cmds[0]["call"].as_str().unwrap();
-    let (method, path, _) =
-        operations().into_iter().find(|o| o.2 == call).unwrap_or_else(|| panic!("{call} is not an operation of api.json"));
-    assert_eq!((method.as_str(), path.as_str()), ("POST", "/cds/{id}/identify"));
+    assert!(cmds[0].get("call").is_none() && cmds[0].get("body").is_none(), "a module command, not a route: {}", cmds[0]);
     assert!(
         ui.get("settings").is_none_or(|s| s.as_array().is_some_and(Vec::is_empty)),
         "UI declares settings the program doesn't hear about"

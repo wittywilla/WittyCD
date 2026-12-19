@@ -20,7 +20,7 @@ use witty_disc_image::fs::range::{RANGE_PART, RangePart, RangeSource};
 
 /// A library folder in memory, served as the host serves a scan: the file sent and the files
 /// directly beside it, a name matched exactly or else by the one file that differs only in ASCII
-/// case, at most 1 MiB a call. It counts the bytes read.
+/// case, at most 1 MiB a call. It counts the bytes it gave.
 #[derive(Default)]
 struct Folder {
     files: BTreeMap<String, Vec<u8>>,
@@ -53,9 +53,9 @@ impl RangeSource for Folder {
             return Err(io::Error::other("the host said no"));
         }
         let b = self.find(path).ok_or(io::ErrorKind::NotFound)?;
-        self.read.fetch_add(len, Ordering::Relaxed);
         let from = (off as usize).min(b.len());
         let to = (from + len as usize).min(b.len());
+        self.read.fetch_add((to - from) as u64, Ordering::Relaxed);
         Ok(RangePart { bytes: b[from..to].to_vec(), total: b.len() as u64 })
     }
 }
