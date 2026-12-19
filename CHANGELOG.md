@@ -24,6 +24,8 @@ What changed in WittyCD, newest first. What changed before it had a repository o
 
 ### Developer notes
 
+- **A clean install in CI** (`clean-install.yml`): the module is packed as a release packs it, and on Linux, macOS and Windows its program is checked to load only the system's own libraries and reads the whole of an audio CD image the job makes; on Linux it runs in a bare Debian container with no network and 64 MB of memory. The module ships no other library: its engine and FLAC are Rust.
+
 - Tests: the Go tests are Rust tests (see docs/RUST-PORT.md); `cargo test --workspace` and `npm test`.
 - CI is the SDK's module-ci workflow.
 
