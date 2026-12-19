@@ -1,0 +1,144 @@
+{
+  "$schema": "https://schemas.wittymediaserver.com/sdui/9/module-ui.json",
+  "sdui": 9,
+  "module": "wittycd",
+  "theme": {
+    "label": "Audio CDs"
+  },
+  "pages": [
+    {
+      "id": "wittycd-identify",
+      "kind": "custom",
+      "title": "Find this album",
+      "icon": "disc",
+      "description": "Find which album an audio CD is, for an administrator, on every app: opened with ?item=<the disc's id>.",
+      "scope": "wittycd",
+      "sections": [
+        {
+          "id": "intro",
+          "component": "Text",
+          "props": {
+            "text": "Choose the album this disc is. Its tracks take that album's names and cover; nothing about the disc's files changes."
+          }
+        },
+        {
+          "id": "matches",
+          "component": "List",
+          "props": {
+            "title": "Matches",
+            "focusable": true,
+            "empty": "message",
+            "emptyText": "Nobody has told MusicBrainz about this disc yet, so it keeps the names it came with."
+          },
+          "source": {
+            "type": "wittycd.matches",
+            "item": "$item"
+          }
+        },
+        {
+          "id": "credit",
+          "component": "Notice",
+          "props": {
+            "tone": "info",
+            "text": "Album data from MusicBrainz (CC0). Covers from the Cover Art Archive."
+          }
+        }
+      ]
+    },
+    {
+      "id": "wittycd-player",
+      "kind": "custom",
+      "title": "Audio CD",
+      "icon": "disc",
+      "description": "The CD player where an app can show module views, and for the others the disc in the app's own player: opened with ?item=<the disc's id>.",
+      "scope": "wittycd",
+      "sections": [
+        {
+          "id": "player",
+          "component": "NativeView",
+          "props": {
+            "view": "wittycd.player"
+          },
+          "children": [
+            {
+              "id": "about",
+              "component": "Text",
+              "props": {
+                "text": "This app plays the disc with its own player: gapless, the whole disc as one program."
+              }
+            },
+            {
+              "id": "play",
+              "component": "Button",
+              "props": {
+                "label": "Play the disc",
+                "icon": "play",
+                "variant": "primary",
+                "native": "player"
+              }
+            },
+            {
+              "id": "find",
+              "component": "Button",
+              "when": {
+                "admin": true
+              },
+              "props": {
+                "label": "Find this album",
+                "icon": "search",
+                "to": "/page/wittycd-identify?item=$item"
+              }
+            },
+            {
+              "id": "credit",
+              "component": "Notice",
+              "props": {
+                "tone": "info",
+                "text": "Album data from MusicBrainz (CC0). Covers from the Cover Art Archive."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "type": "wittycd.matches",
+      "label": "What this disc could be",
+      "description": "For an administrator: the albums MusicBrainz has for a disc's table of contents, each choosing its names and cover, and a row going back to the disc's own names. Only the table of contents is sent.",
+      "icon": "search",
+      "params": [
+        {
+          "name": "item",
+          "type": "ref",
+          "label": "Disc",
+          "help": "The disc's ID, $item on its page.",
+          "required": true
+        }
+      ],
+      "yields": [
+        "view"
+      ],
+      "cardStyle": "tile",
+      "paged": true,
+      "title": "Matches",
+      "module": "wittycd"
+    }
+  ],
+  "commands": [
+    {
+      "op": "wittycd:identify",
+      "label": "Use these names",
+      "description": "Audio CDs: an administrator uses a MusicBrainz release's names for a disc (item); params.release \"\" goes back to the disc's own names.",
+      "params": [
+        {
+          "name": "release",
+          "type": "string",
+          "label": "MusicBrainz release"
+        }
+      ],
+      "module": "wittycd"
+    }
+  ]
+}

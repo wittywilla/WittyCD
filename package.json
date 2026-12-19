@@ -1,22 +1,23 @@
 {
   "name": "@wittywilla/wittycd",
-  "version": "0.4.0",
-  "private": true,
-  "description": "The browser half of WittyCD: the CD player in WittyMediaServer's web app.",
+  "version": "0.5.0",
+  "description": "The CD player of WittyCD: a view of module API 7 that plays an audio CD image as one gapless disc, the same on every device.",
   "license": "AGPL-3.0-or-later",
   "author": "WittyWilla (https://github.com/wittywilla)",
   "type": "module",
-  "main": "./web/index.ts",
   "scripts": {
-    "build:bundle": "node ${WITTYMODULE:-../WittyModule}/kit/web/build-bundle.mjs .",
-    "test": "node scripts/test-web.mjs"
+    "build": "node scripts/build.mjs",
+    "pretest": "npm run build",
+    "test": "node --experimental-strip-types --test scripts/test-web.mjs tests/*.test.mjs",
+    "browser": "node scripts/browser.mjs"
   },
   "repository": "github:wittywilla/WittyCD",
   "devDependencies": {
-    "esbuild": "^0.28.2",
+    "esbuild": "^0.28.2"
+  },
+  "private": true,
+  "dependencies": {
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "react-router-dom": "^7.18.5",
-    "vite": "^8.3.5"
+    "react-dom": "^19.0.0"
   }
 }
