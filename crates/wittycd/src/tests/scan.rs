@@ -108,11 +108,13 @@ fn a_sheetless_image_of_only_cd_audio_is_an_audio_cd() {
         let (got, read) = scan("music", name, &[(name, tone(0, 600))]);
         assert!(got.claim, "{name}");
         assert!(got.files.is_empty() && got.group.is_none(), "{name}: {got:?}");
-        // What it reads doesn't grow with the image: ten times the disc costs no more.
-        let (big, more) = scan("music", name, &[(name, tone(0, 6000))]);
-        assert!(big.claim, "{name}");
-        eprintln!("scan read {name}: {read} bytes of {}, {more} of {}", 600 * 2352, 6000 * 2352);
-        assert!(more <= read + (64 << 10) && more < 4 << 20, "{name}: read {read} bytes of a small image, {more} of a big one");
+        // What it reads doesn't grow with the image: twice the disc costs no more, and a few
+        // blocks at its start and end are all it reads.
+        let (big, at_big) = scan("music", name, &[(name, tone(0, 6000))]);
+        let (bigger, at_bigger) = scan("music", name, &[(name, tone(0, 12000))]);
+        assert!(big.claim && bigger.claim, "{name}");
+        eprintln!("scan read {name}: {read} bytes of {}, {at_big} of {}, {at_bigger} of {}", 600 * 2352, 6000 * 2352, 12000 * 2352);
+        assert!(at_bigger <= at_big && at_bigger < 4 << 20, "{name}: read {at_big} bytes of an image, {at_bigger} of one twice the size");
     }
     let (got, _) = scan("discs", "Band - Album.iso", &[("Band - Album.iso", tone(0, 600))]);
     assert_eq!((got.title.as_deref(), got.kind.as_deref()), (Some("Album"), Some("cd")));
@@ -153,10 +155,13 @@ fn a_sheet_of_an_audio_cd_lists_its_image_as_it_spells_it() {
     assert_eq!((got.kind.as_deref(), got.title.as_deref()), (Some("cd"), Some("Album")));
     assert_eq!(got.files, ["Band/ALBUM.BIN"], "the sheet's spelling, beside it; the host finds the real name");
     assert!(got.group.is_none(), "the files make the item, not a group");
-    let big = [files[0].clone(), ("Band/album.bin", tone(0, 6000))];
-    let (_, more) = scan("music", "Band/Band - Album.cue", &big);
-    eprintln!("scan read a sheet: {read} bytes with a small image, {more} with a big one");
-    assert!(more <= read + (64 << 10) && more < 4 << 20, "read {read} bytes to judge a sheet of a small image, {more} of a big one");
+    let (_, at_big) = scan("music", "Band/Band - Album.cue", &[files[0].clone(), ("Band/album.bin", tone(0, 6000))]);
+    let (_, at_bigger) = scan("music", "Band/Band - Album.cue", &[files[0].clone(), ("Band/album.bin", tone(0, 12000))]);
+    eprintln!("scan read a sheet: {read} bytes with a small image, {at_big} with a big one, {at_bigger} with one twice that");
+    assert!(
+        at_bigger <= at_big && at_bigger < 4 << 20,
+        "read {at_big} bytes to judge a sheet of an image, {at_bigger} of one twice the size"
+    );
     // A mixed disc (audio, then data) is still an audio CD.
     let mixed = [("m.cue", cue("m.bin", &[("AUDIO", 0), ("MODE1/2352", 300)])), ("m.bin", [tone(0, 300), raw_data(300)].concat())];
     assert_eq!(scan("music", "m.cue", &mixed).0.files, ["m.bin"]);
