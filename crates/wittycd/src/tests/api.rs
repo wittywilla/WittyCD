@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 WittyWilla and contributors
 
-//! The routes and the matches source, against a stand-in server and a stand-in MusicBrainz
-//! (Go's `api/api_test.go`).
+//! The routes and the matches source, against a stand-in server and a stand-in MusicBrainz.
 
 use super::util::{DISC, Fake, REL, Stub, releases};
 use crate::{
@@ -56,7 +55,7 @@ fn problem_of<T: std::fmt::Debug>(r: Result<T, witty::Problem>) -> witty::Proble
     r.expect_err("it should have been refused")
 }
 
-/// Go `TestRoutes`: matches, identify, the server's refusals passed on, and what is checked here too.
+/// The routes answer as documented: matches, identify, the server's refusals passed on, and what is checked here too.
 #[tokio::test]
 async fn routes() {
     let (st, _stub) = state();
@@ -189,7 +188,7 @@ async fn graphics_are_a_karaoke_discs_packets() {
     assert_eq!(problem_of(do_graphics(&plain, &st, DISC, &q(None, None, "")).await).status, 404, "no graphics on this disc");
 }
 
-/// Go `TestItems`: the source of matches.
+/// The matches source lists the albums a disc may be, for the screen that picks one.
 #[tokio::test]
 async fn items() {
     let (st, _stub) = state();
@@ -286,7 +285,7 @@ async fn compressed_is_made_from_the_stream_route() {
     assert_eq!(sent["start"], json!(1.0));
 }
 
-/// Go `TestDual`: one program is the module and the command-line tool. With arguments it is the
+/// One program is the module and the command-line tool. With arguments it is the
 /// tool, and never starts the module; with none it is the module.
 #[test]
 fn dual() {

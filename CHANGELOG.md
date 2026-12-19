@@ -7,7 +7,7 @@ What changed in WittyCD, newest first. What changed before it had a repository o
 
 ### What's new
 
-- **Written in Rust, for WittyMediaServer 0.10.** Module API 7. The engine (`witty-disc-image`, now in WittyDisc and shared with the other disc modules and the player) and the module are Rust, the CD player is a view, and one program is the module and the command-line tool. No Go is left.
+- **Written in Rust, for WittyMediaServer 0.10.** Module API 7. The engine (`witty-disc-image`, now in WittyDisc and shared with the other disc modules and the player) and the module are Rust, the CD player is a view, and one program is the module and the command-line tool.
 - **Looking up an album happens in the module**, through the server's egress proxy. The engine has no network code, and a test says so.
 - The disc plays on in the app's own player when you leave the CD player, at the same place on the disc, and that player's visualizer and Play On work with it.
 - The compressed (AAC) sound quality and splitting a sheet's MP3 or other sound file work through the host's `transcode` (SDK bc41817); a sheet's audio in a folder of its own is found by its path.
@@ -27,8 +27,8 @@ What changed in WittyCD, newest first. What changed before it had a repository o
 - **A clean install in CI** (`clean-install.yml`): the module is packed as a release packs it, and on Linux, macOS and Windows its program is checked to load only the system's own libraries and reads the whole of an audio CD image the job makes; on Linux it runs in a bare Debian container with no network and 64 MB of memory. The module ships no other library: its engine and FLAC are Rust. The check found that the Windows program needed the Visual C++ runtime (VCRUNTIME140.dll), which a Windows PC has only after installing it; the program now carries its C runtime inside it (`.cargo/config.toml`).
 
 - `wittycd info` and `check` take `--json` (was `-json`), have `--help`, and write serde_json's pretty JSON.
-- Release builds are optimised for speed (opt-level 3).
-- Tests: the Go tests are Rust tests (see docs/RUST-PORT.md); `cargo test --workspace` and `npm test`.
+- Release builds are optimised for speed (opt-level 3). Album lookups use TLS with aws-lc-rs and post-quantum key exchange.
+- Tests: `cargo test --workspace` and `npm test`; every parity row names its test (docs/port-notes/module.md). The design is in docs/DESIGN.md.
 - CI is the SDK's module-ci workflow.
 
 ## 0.4.0

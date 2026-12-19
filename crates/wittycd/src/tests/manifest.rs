@@ -2,7 +2,7 @@
 // Copyright (C) 2026 WittyWilla and contributors
 
 //! `witty.json`, `api.json`, `screens.json` and `settings.json` against the program: that the files a
-//! host reads describe what this program does (Go's `sdui_test.go` and `integration_test.go`).
+//! host reads describe what this program does.
 
 use crate::{
     lookup::HOSTS,
@@ -39,7 +39,7 @@ fn operations() -> Vec<(String, String, String)> {
     out
 }
 
-/// Go `TestIntegrationFile`: `witty.json` is what the program is.
+/// `witty.json` is what the program is: its processes, permissions, routes and settings.
 #[test]
 fn integration_file() {
     let m = json("witty.json");
@@ -127,7 +127,7 @@ async fn api_json_is_the_routes_of_the_program() {
     }
 }
 
-/// Go `TestSDUIFileIsCurrent`: `screens.json` is the document of this program, whose parts the
+/// `screens.json` is the document of this program, whose parts the
 /// program answers.
 #[test]
 fn sdui_file_is_current() {
@@ -172,7 +172,8 @@ fn sdui_file_is_current() {
     assert!(m["views"].get(native.split_once('.').unwrap().1).is_some());
 }
 
-/// Go `TestSDUIMatchesTheManifest`.
+/// `screens.json` belongs to this module: its sources, commands and pages are under the manifest's
+/// id, and the manifest is for module API 7 and lists it as its one document.
 #[test]
 fn sdui_matches_the_manifest() {
     let m = json("witty.json");

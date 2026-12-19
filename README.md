@@ -32,7 +32,7 @@ CCD and NRG are tested against images built to their published descriptions. CHD
 
 ## How it fits
 
-WittyCD is a module of WittyMediaServer, written in Rust: one program that the server starts when a disc is needed, and stops after five idle minutes. The engine (`witty-disc-image`, in WittyDisc, shared with the DVD and Blu-ray modules and WittyMediaPlayer) has no network code and reads files only through its `Fs` trait, which the module backs with the server's `readItemFile`. The module (`crates/wittycd`) holds the routes, the album lookup, the library scan and the command line. The player is in `src/`. See [docs/RUST-PORT.md](docs/RUST-PORT.md) for the decisions.
+WittyCD is a module of WittyMediaServer, written in Rust: one program that the server starts when a disc is needed, and stops after five idle minutes. The engine (`witty-disc-image`, in WittyDisc, shared with the DVD and Blu-ray modules and WittyMediaPlayer) has no network code and reads files only through its `Fs` trait, which the module backs with the server's `readItemFile`. The module (`crates/wittycd`) holds the routes, the album lookup, the library scan and the command line. The player is in `src/`. See [docs/DESIGN.md](docs/DESIGN.md) for the decisions.
 
 ## How to get it
 

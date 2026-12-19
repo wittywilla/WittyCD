@@ -1,8 +1,8 @@
-# Port notes: MODULE
+# Parity rows: WittyCD
 
 One line for each row of the parity lists: CD-001 to CD-059 (`docs/plans/parity/discs-player.md`) and BIM-234 to BIM-244
-(`built-in-modules.md`) of the server's `rust-server-0.10` branch. `done` works as before and a test proves it; `partly` names
-the gap. Engine rows name the engine's tests (WittyDisc's `crates/witty-disc-image`, formerly `crates/witty-cd`, as `tests::nrg::open_nrg`); module rows the `wittycd` crate's, written `wittycd:tests::api::routes` (`crates/wittycd/src/tests/`);
+(`built-in-modules.md`) of the server's `rust-server-0.10` branch. `done` means the person can do it and a test proves it; `partly` names
+the gap. Engine rows name the engine's tests (WittyDisc's `crates/witty-disc-image` as `tests::nrg::open_nrg`); module rows the `wittycd` crate's, written `wittycd:tests::api::routes` (`crates/wittycd/src/tests/`);
 view rows the node tests (`npm test`) and `scripts/browser.mjs` (a headless browser with a made-up host, not part of `npm test`).
 
 | Row | What | State | Proven by |
