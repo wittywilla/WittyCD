@@ -5,7 +5,8 @@
 
     clean-install.py <package.wmod> <work folder> <llvm-objdump> [-- <command that runs a program>...]
 
-It unpacks the package, makes sure its program loads only what every system has (no library a
+It unpacks the package, makes sure it holds no decryption library (nothing named like
+dvdcss, aacs or bdplus), makes sure its program loads only what every system has (no library a
 person would have to install), makes an audio CD image of its own (three tracks of tone, with
 CD-TEXT), and has the packed program read the whole of it: `info -json` and `check -json`. On
 Linux the CI job gives a command that runs the program in a bare container with no network and
@@ -15,6 +16,7 @@ little memory, so the program can't lean on anything the build machine has.
 import json
 import math
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -81,6 +83,9 @@ def main():
     run = args[args.index("--") + 1 :] if "--" in args else []
     package, work, objdump = args[:3]
     with zipfile.ZipFile(package) as z:
+        # Nothing that unlocks a protected disc ever ships: no file named after a decryption library.
+        banned = [n for n in z.namelist() if re.search(r"dvdcss|aacs|bdplus", n, re.I)]
+        assert not banned, f"the package holds decryption code: {banned}"
         z.extractall(os.path.join(work, "module"))
     bins = [os.path.join(r, f) for r, _, fs in os.walk(os.path.join(work, "module", "bin")) for f in fs]
     assert len(bins) == 1, f"one program in the package: {bins}"
