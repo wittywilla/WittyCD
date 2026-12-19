@@ -128,6 +128,8 @@ pub struct Fake {
     pub plays: Arc<Mutex<Vec<String>>>,
     /// The server refuses to start a play, as when the person's screen time is used up.
     pub no_play: bool,
+    /// This person's settings for the module, as saved.
+    pub settings: Mutex<BTreeMap<String, Value>>,
 }
 
 impl Fake {
@@ -180,11 +182,12 @@ impl Server for Fake {
     }
 
     async fn my_settings(&self) -> Result<BTreeMap<String, Value>, Problem> {
-        Ok(BTreeMap::new())
+        Ok(self.settings.lock().unwrap().clone())
     }
 
     async fn put_my_settings(&self, values: BTreeMap<String, Value>) -> Result<(), Problem> {
         self.asked.lock().unwrap().push(format!("settings {}", serde_json::to_string(&values).unwrap()));
+        self.settings.lock().unwrap().extend(values);
         Ok(())
     }
 

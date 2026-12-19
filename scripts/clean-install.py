@@ -8,7 +8,7 @@
 It unpacks the package, makes sure it holds no decryption library (nothing named like
 dvdcss, aacs or bdplus), makes sure its program loads only what every system has (no library a
 person would have to install), makes an audio CD image of its own (three tracks of tone, with
-CD-TEXT), and has the packed program read the whole of it: `info -json` and `check -json`. On
+CD-TEXT), and has the packed program read the whole of it: `info --json` and `check --json`. On
 Linux the CI job gives a command that runs the program in a bare container with no network and
 little memory, so the program can't lean on anything the build machine has.
 """
@@ -111,10 +111,10 @@ def main():
         assert r.returncode == 0, f"{what}: exit {r.returncode}\n{r.stdout}\n{r.stderr}"
         return json.loads(r.stdout)
 
-    facts = ask("info", "-json", cue)
+    facts = ask("info", "--json", cue)
     assert [t["number"] for t in facts["tracks"]] == [1, 2, 3], facts
     assert [t["text"]["title"] for t in facts["tracks"]] == ["Track 1", "Track 2", "Track 3"], facts
-    report = ask("check", "-json", cue)
+    report = ask("check", "--json", cue)
     assert report["sectors"] == sum(SECTORS) and report["audioTracks"] == 3, report
     print(f"read the whole made-up disc: {report['sectors']} sectors, {report['summary']}")
 

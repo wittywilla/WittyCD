@@ -1,96 +1,81 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 WittyWilla and contributors
 
-//! The command line: `wittycd info [-json] <image>` and `wittycd check [-json] <image>`, as the old
-//! Go tool had them, with the same output, usage text and exit codes. It reads nothing but the image
-//! and writes nothing, and its output holds no audio, so it is safe to attach to a bug report.
+//! The command line: `wittycd info [--json] <image>` and `wittycd check [--json] <image>`. It reads
+//! nothing but the image and writes nothing, and its output holds no audio, so it is safe to attach
+//! to a bug report. Exit codes: 0 fine, 1 the image can't be read or `check` found a problem, 2 the
+//! arguments make no sense.
 
+use clap::{Parser, Subcommand};
 use serde::Serialize;
-use std::{io::Write, path::Path, sync::Arc};
+use std::{io::Write, path::PathBuf, sync::Arc};
 use witty_disc_image::{Disc, FRAMES_PER_SECOND, Severity, fs::StdFs};
 
-const USAGE_CD: &str = "usage: cd info [-json] <image> | cd check [-json] <image>";
+/// Inspect audio CD images. With no arguments, the program is the WittyCD module.
+#[derive(Parser)]
+#[command(name = "wittycd", version, after_help = "<IMAGE> is a .cue, .toc, .ccd, .nrg, .chd, or a bare .iso, .img or .bin of CD audio.")]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Cmd,
+}
 
-/// The program's usage, as `wittycd` with nothing it knows prints it.
-pub fn usage() -> String {
-    format!(
-        "wittycd {}: inspect audio CD images
+#[derive(Subcommand)]
+enum Cmd {
+    /// Tracks, indexes, CD-TEXT, flags and disc ID.
+    Info(Image),
+    /// Read the whole image and report what is wrong with it.
+    Check(Image),
+}
 
-  wittycd info  [-json] <image>   tracks, indexes, CD-TEXT, flags and disc ID
-  wittycd check [-json] <image>   read the whole image and report what is wrong with it
-
-<image> is a .cue, .toc, .ccd, .nrg, .chd, or a bare .iso, .img or .bin of CD audio.
-",
-        env!("CARGO_PKG_VERSION")
-    )
+#[derive(clap::Args)]
+struct Image {
+    /// Write JSON instead of text.
+    #[arg(long)]
+    json: bool,
+    image: PathBuf,
 }
 
 /// What the program does with its arguments (without the program's own name): `Some(code)` when it
 /// was the command line, `None` when it should run as the module.
 pub fn main(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Option<i32> {
-    match args.first().map(String::as_str) {
-        Some("info" | "check") => Some(cd(args, out, err)),
-        Some("version" | "--version" | "-v") => {
-            let _ = writeln!(out, "wittycd {}", env!("CARGO_PKG_VERSION"));
-            Some(0)
-        }
-        Some(_) => {
-            let _ = write!(err, "{}", usage());
-            Some(2)
-        }
-        None => None,
+    if args.is_empty() {
+        return None;
     }
-}
-
-/// Runs the cd subcommands: info, check.
-pub fn cd(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
-    if args.len() < 2 {
-        let _ = writeln!(err, "{USAGE_CD}");
-        return 2;
-    }
-    let cmd = args[0].as_str();
-    let mut rest = &args[1..];
-    let mut as_json = false;
-    if rest.len() > 1 && rest[0] == "-json" {
-        as_json = true;
-        rest = &rest[1..];
-    }
-    if rest.len() != 1 {
-        let _ = writeln!(err, "{USAGE_CD}");
-        return 2;
-    }
-    let d = match Disc::open_audio(Arc::new(StdFs), Path::new(&rest[0])) {
-        Ok(d) => d,
+    let cli = match Cli::try_parse_from(std::iter::once("wittycd").chain(args.iter().map(String::as_str))) {
+        Ok(c) => c,
         Err(e) => {
-            let _ = writeln!(err, "wittycd: {e}");
-            return 1;
+            // Help and version go to stdout and succeed; a mistake goes to stderr with code 2.
+            let _ = if e.use_stderr() { write!(err, "{}", e.render()) } else { write!(out, "{}", e.render()) };
+            return Some(e.exit_code());
         }
     };
-    match cmd {
-        "info" => {
-            if as_json {
-                return print_json(&d.facts(), out, err);
-            }
-            info(&d, out);
-            0
-        }
-        "check" => {
+    Some(match cli.cmd {
+        Cmd::Info(a) => run(&a, out, err, |d, json, out| if json { print_json(&d.facts(), out) } else { info(d, out) }.map(|()| 0)),
+        Cmd::Check(a) => run(&a, out, err, |d, json, out| {
             let r = d.check(None);
-            if as_json {
-                if print_json(&r, out, err) != 0 {
-                    return 1;
-                }
+            if json {
+                print_json(&r, out)?;
             } else {
                 for f in &r.findings {
-                    let _ = writeln!(out, "{:<8} {}", severity(f.severity), f.text);
+                    writeln!(out, "{:<8} {}", severity(f.severity), f.text)?;
                 }
-                let _ = writeln!(out, "checked {} sectors in {} audio tracks: {}", r.sectors, r.audio_tracks, r.summary);
+                writeln!(out, "checked {} sectors in {} audio tracks: {}", r.sectors, r.audio_tracks, r.summary)?;
             }
-            i32::from(r.worst == Severity::Problem)
-        }
-        _ => {
-            let _ = writeln!(err, "unknown cd command: {cmd}");
-            2
+            Ok(i32::from(r.worst == Severity::Problem))
+        }),
+    })
+}
+
+/// Opens the image and does `f` with it; a failure is one line on stderr and code 1.
+fn run(a: &Image, out: &mut dyn Write, err: &mut dyn Write, f: impl FnOnce(&Disc, bool, &mut dyn Write) -> std::io::Result<i32>) -> i32 {
+    match Disc::open_audio(Arc::new(StdFs), &a.image) {
+        Ok(d) => f(&d, a.json, out).unwrap_or_else(|e| {
+            let _ = writeln!(err, "wittycd: {e}");
+            1
+        }),
+        Err(e) => {
+            let _ = writeln!(err, "wittycd: {e}");
+            1
         }
     }
 }
@@ -103,78 +88,9 @@ fn severity(s: Severity) -> &'static str {
     }
 }
 
-/// JSON as Go's encoder writes it: two spaces, `<`, `>` and `&` escaped, and a whole float without
-/// a decimal point.
-struct GoJson(serde_json::ser::PrettyFormatter<'static>);
-
-impl serde_json::ser::Formatter for GoJson {
-    fn write_f64<W: ?Sized + Write>(&mut self, w: &mut W, v: f64) -> std::io::Result<()> {
-        if v.fract() == 0.0 && v.abs() < 1e21 { write!(w, "{}", v as i64) } else { write!(w, "{v}") }
-    }
-    fn write_string_fragment<W: ?Sized + Write>(&mut self, w: &mut W, s: &str) -> std::io::Result<()> {
-        let mut last = 0;
-        for (i, c) in s.char_indices() {
-            let esc = match c {
-                '<' => "\\u003c",
-                '>' => "\\u003e",
-                '&' => "\\u0026",
-                '\u{2028}' => "\\u2028",
-                '\u{2029}' => "\\u2029",
-                _ => continue,
-            };
-            w.write_all(&s.as_bytes()[last..i])?;
-            w.write_all(esc.as_bytes())?;
-            last = i + c.len_utf8();
-        }
-        w.write_all(&s.as_bytes()[last..])
-    }
-    fn begin_array<W: ?Sized + Write>(&mut self, w: &mut W) -> std::io::Result<()> {
-        self.0.begin_array(w)
-    }
-    fn end_array<W: ?Sized + Write>(&mut self, w: &mut W) -> std::io::Result<()> {
-        self.0.end_array(w)
-    }
-    fn begin_array_value<W: ?Sized + Write>(&mut self, w: &mut W, first: bool) -> std::io::Result<()> {
-        self.0.begin_array_value(w, first)
-    }
-    fn end_array_value<W: ?Sized + Write>(&mut self, w: &mut W) -> std::io::Result<()> {
-        self.0.end_array_value(w)
-    }
-    fn begin_object<W: ?Sized + Write>(&mut self, w: &mut W) -> std::io::Result<()> {
-        self.0.begin_object(w)
-    }
-    fn end_object<W: ?Sized + Write>(&mut self, w: &mut W) -> std::io::Result<()> {
-        self.0.end_object(w)
-    }
-    fn begin_object_key<W: ?Sized + Write>(&mut self, w: &mut W, first: bool) -> std::io::Result<()> {
-        self.0.begin_object_key(w, first)
-    }
-    fn begin_object_value<W: ?Sized + Write>(&mut self, w: &mut W) -> std::io::Result<()> {
-        self.0.begin_object_value(w)
-    }
-    fn end_object_value<W: ?Sized + Write>(&mut self, w: &mut W) -> std::io::Result<()> {
-        self.0.end_object_value(w)
-    }
-}
-
-/// Writes a value as Go's `json.Encoder` with an indent of two spaces did.
-pub fn go_json<T: Serialize>(v: &T) -> serde_json::Result<String> {
-    let mut buf = Vec::new();
-    let mut ser = serde_json::Serializer::with_formatter(&mut buf, GoJson(serde_json::ser::PrettyFormatter::with_indent(b"  ")));
-    v.serialize(&mut ser)?;
-    buf.push(b'\n');
-    Ok(String::from_utf8(buf).unwrap_or_default())
-}
-
-fn print_json<T: Serialize>(v: &T, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
-    match go_json(v) {
-        Ok(s) if out.write_all(s.as_bytes()).is_ok() => 0,
-        Ok(_) => 1,
-        Err(e) => {
-            let _ = writeln!(err, "wittycd: {e}");
-            1
-        }
-    }
+fn print_json<T: Serialize>(v: &T, out: &mut dyn Write) -> std::io::Result<()> {
+    serde_json::to_writer_pretty(&mut *out, v)?;
+    writeln!(out)
 }
 
 /// A count of sectors as MM:SS:FF.
@@ -185,7 +101,7 @@ pub fn msf(sectors: i64) -> String {
     format!("{:02}:{:02}:{:02}", sectors / FRAMES_PER_SECOND / 60, sectors / FRAMES_PER_SECOND % 60, sectors % FRAMES_PER_SECOND)
 }
 
-fn info(d: &Disc, out: &mut dyn Write) {
+fn info(d: &Disc, out: &mut dyn Write) -> std::io::Result<()> {
     let f = d.facts();
     let mut s = String::new();
     use std::fmt::Write as _;
@@ -261,5 +177,5 @@ fn info(d: &Disc, out: &mut dyn Write) {
             let _ = writeln!(s, "note: {}", w.message);
         }
     }
-    let _ = out.write_all(s.as_bytes());
+    out.write_all(s.as_bytes())
 }

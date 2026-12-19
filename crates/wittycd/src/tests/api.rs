@@ -242,6 +242,25 @@ async fn the_disc_for_a_player() {
     assert_eq!(problem_of(do_get(&s, &st, DISC).await).status, 404);
 }
 
+/// The insert sound and effect a player is told of follow the person's settings: on by default,
+/// off once turned off, on again once turned back on.
+#[tokio::test]
+async fn insert_sound_follows_the_setting() {
+    let (st, _stub) = state();
+    let s = Fake::with_disc(1, false);
+    let v = do_get(&s, &st, DISC).await.unwrap();
+    assert!(v.insert_sound && v.insert_effect, "on by default");
+    do_put_settings(&s, &json!({"values": {"insertSound": false}})).await.unwrap();
+    let v = do_get(&s, &st, DISC).await.unwrap();
+    assert!(!v.insert_sound, "off once turned off");
+    assert!(v.insert_effect, "the effect is its own setting");
+    do_put_settings(&s, &json!({"values": {"insertSound": true, "insertEffect": false}})).await.unwrap();
+    let v = do_get(&s, &st, DISC).await.unwrap();
+    assert!(v.insert_sound && !v.insert_effect, "each follows its own value");
+    let json = serde_json::to_value(&v).unwrap();
+    assert_eq!((json["insertSound"].clone(), json["insertEffect"].clone()), (json!(true), json!(false)), "as the player reads them");
+}
+
 /// Settings go to the server as they came.
 #[tokio::test]
 async fn settings_pass_through() {
@@ -273,10 +292,10 @@ async fn compressed_is_made_from_the_stream_route() {
 fn dual() {
     let (mut out, mut err) = (vec![], vec![]);
     assert_eq!(crate::cli::main(&[], &mut out, &mut err), None, "no arguments: the module");
-    assert_eq!(crate::cli::main(&["version".into()], &mut out, &mut err), Some(0));
+    assert_eq!(crate::cli::main(&["--version".into()], &mut out, &mut err), Some(0));
     assert!(String::from_utf8_lossy(&out).starts_with(&format!("wittycd {}", env!("CARGO_PKG_VERSION"))));
-    assert_eq!(crate::cli::main(&["--help".into()], &mut out, &mut err), Some(2), "anything it doesn't know prints the usage");
-    assert!(String::from_utf8_lossy(&err).contains("wittycd info"));
+    assert_eq!(crate::cli::main(&["nope".into()], &mut out, &mut err), Some(2), "anything it doesn't know prints the usage");
+    assert!(String::from_utf8_lossy(&err).contains("Usage: wittycd"));
     // The module builds, with its routes, and answers its source and check.
     let module = crate::module(Arc::new(State::default()));
     drop(module);

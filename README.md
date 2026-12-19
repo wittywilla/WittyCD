@@ -60,7 +60,7 @@ To look at an image by hand:
 
 ```bash
 cargo run -p wittycd -- info "Album.cue"
-cargo run -p wittycd -- check -json "Album.cue"
+cargo run -p wittycd -- check --json "Album.cue"
 ```
 
 `info` shows the structure. `check` reads the whole image and says what's wrong; its exit code is 1 when it finds a problem.

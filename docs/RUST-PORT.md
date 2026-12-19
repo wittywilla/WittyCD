@@ -33,7 +33,9 @@ The parity rows (CD-001 to CD-059, BIM-234 to BIM-244), one line each, are in
 - **Images are read through `readItemFile` in 256 KiB blocks** with a bounded cache of 8 blocks (2 MiB) for each disc.
 - **At most 4 discs are open**, each let go of after 5 idle minutes (a sweep every minute); a disc whose files changed
   is read afresh; whoever uses a disc keeps it alive.
-- **One binary for module and CLI**, so a bug report can be made with the same program the server runs.
+- **One binary for module and CLI**, so a bug report can be made with the same program the server runs. Its
+  arguments are clap's (`--json`, `--help`, `--version`) and its JSON is serde_json's: the old tool's single-dash
+  flag, usage text and JSON encoding are not kept (0.10 keeps no compatibility).
 - **The player is a view with a fallback page**, the same on every platform. It has no visualizer (that was the app's
   plugin).
 - **The disc's year and the compressed answer's `session` are left out when unknown**, because the SDK's API
@@ -162,7 +164,7 @@ New in this port:
 | What | Rust |
 |---|---|
 | `CD-057, the engine has no network code` | wittycd: tests::engine::engine_has_no_network_code, only_the_lookup_speaks_to_the_network |
-| ``wittycd info -json`, `check -json` and exit codes` | wittycd: tests::cli::* (6) |
+| ``wittycd info --json`, `check --json` and exit codes` | wittycd: tests::cli::* (6) |
 | `The stream route: Range of WAV and samples, FLAC from a sample, the slot limit` | wittycd: tests::stream::* (8) |
 | `Items read in 256 KiB blocks, discs open at most 4, the check, the scan` | wittycd: tests::itemfs::* (6) |
 

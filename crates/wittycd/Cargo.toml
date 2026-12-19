@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["query"] }
 base64 = "0.22"
+clap = { version = "4", features = ["derive"] }
 bytes = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -20,7 +21,7 @@ ureq = { version = "3", default-features = false, features = ["rustls-no-provide
 # TLS with ring: small, the low-end choice. Module CI installs musl-gcc for its C part.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 witty = { git = "https://github.com/wittywilla/WittyModule", rev = "3c0665c" }
-witty-disc-image = { git = "https://github.com/wittywilla/WittyDisc", rev = "9e12fa8", features = ["audio"] }
+witty-disc-image = { git = "https://github.com/wittywilla/WittyDisc", rev = "68ec87b", features = ["audio"] }
 
 [dev-dependencies]
 tempfile = "3"
