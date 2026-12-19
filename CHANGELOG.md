@@ -7,6 +7,7 @@ What changed in WittyCD, newest first. What changed before it had a repository o
 
 ### What's new
 
+- On WittyDisc 3b0eb4c: the disc engine's errors are standard Rust errors (a kind, and the cause behind each), and ISO data tracks read Joliet and Rock Ridge names.
 - **Written in Rust, for WittyMediaServer 0.10.** Module API 7. The engine (`witty-disc-image`, now in WittyDisc and shared with the other disc modules and the player) and the module are Rust, the CD player is a view, and one program is the module and the command-line tool.
 - **Looking up an album happens in the module**, through the server's egress proxy. The engine has no network code, and a test says so.
 - The disc plays on in the app's own player when you leave the CD player, at the same place on the disc, and that player's visualizer and Play On work with it.
