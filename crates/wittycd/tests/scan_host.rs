@@ -124,8 +124,9 @@ async fn a_sheet_and_its_image_are_one_disc_that_plays() {
 
     let admin = &witty_host::people()[0];
     let r = h.request(Some(admin), Request::get("/cds/7").body(Body::empty()).unwrap()).await.unwrap();
-    assert_eq!(r.status(), 200);
+    let status = r.status();
     let body = axum::body::to_bytes(r.into_body(), 1 << 20).await.unwrap();
+    assert_eq!(status, 200, "{}", String::from_utf8_lossy(&body));
     let v: Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(v["tracks"].as_array().map(Vec::len), Some(2), "{v}");
 

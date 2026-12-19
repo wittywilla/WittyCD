@@ -68,6 +68,20 @@ fn the_item_is_a_folder_with_nothing_outside_it() {
     }
 }
 
+/// A sheet written on another system may spell its image in other letters: the one file that
+/// differs only in case is it, and two such files are neither.
+#[test]
+fn a_name_in_other_letters_is_the_one_file_spelled_so() {
+    let (_, mem) = disc_item("5", false);
+    let fs = fs_of(&mem);
+    assert_eq!(fs.stat(&ItemFs::path_of("ALBUM.BIN")).unwrap().len, fs.stat(&ItemFs::path_of("Album.bin")).unwrap().len);
+    assert!(fs.open(&ItemFs::path_of("album.cue")).is_ok());
+    let f = |i: i64, n: &str| File { index: i, name: n.into(), size: 1 };
+    let two = ItemFs::new(vec![f(0, "a.bin"), f(1, "A.BIN")], mem.clone(), None, None);
+    assert!(two.stat(&ItemFs::path_of("a.bin")).is_ok(), "the exact name first");
+    assert!(two.stat(&ItemFs::path_of("A.bin")).is_err(), "neither of two");
+}
+
 #[test]
 fn the_image_of_an_item() {
     let f = |n: &str| File { index: 0, name: n.into(), size: 1 };
