@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 WittyWilla and contributors
 
-//! Finding an album, against a stand-in MusicBrainz on this computer (Go's `lookup/lookup_test.go`).
+//! Finding an album, against a stand-in MusicBrainz on this computer.
 
 use super::util::{REL, Stub, releases};
 use crate::lookup::{self, Client, Match, TrackName, host_allowed, same_album};
@@ -14,7 +14,8 @@ fn client(base: &str) -> Client {
     Client { base: Some(base.into()), cover_base: Some(base.into()), unpaced: true, ..Client::default() }
 }
 
-/// Go `TestFindSendsOnlyTheTableOfContents`.
+/// A lookup sends the disc's table of contents and fixed parameters, nothing else, and reads the
+/// release, its artists and its disc number from the answer.
 #[test]
 fn find_sends_only_the_table_of_contents() {
     let toc = Toc { first: 1, last: 2, lead_out: 600, offsets: vec![150, 375] };
@@ -37,7 +38,7 @@ fn find_sends_only_the_table_of_contents() {
     assert_eq!(keys, ["cdstubs", "fmt", "inc", "toc"]);
 }
 
-/// Go `TestUnknownDiscAndABusyService`.
+/// A disc MusicBrainz doesn't know is no match, and a busy service is a "busy" error naming its status.
 #[test]
 fn unknown_disc_and_a_busy_service() {
     let code = std::sync::Arc::new(std::sync::atomic::AtomicU16::new(404));
@@ -52,7 +53,8 @@ fn unknown_disc_and_a_busy_service() {
     assert!(matches!(e, lookup::Error::Busy(_)));
 }
 
-/// Go `TestSameAlbum`.
+/// Matches that are all the same album, exact and with the same tracks, need no asking which;
+/// a close match, different tracks or no match at all do.
 #[test]
 fn same_album_needs_no_asking() {
     let a = Match {
@@ -71,7 +73,7 @@ fn same_album_needs_no_asking() {
     assert!(!same_album(&[]), "nothing isn't an album");
 }
 
-/// Go `TestBadIDs`: a bad id never reaches the network.
+/// A malformed release or disc id is refused before anything reaches the network.
 #[test]
 fn bad_ids() {
     let stub = Stub::start(|_| (200, "text/plain", vec![]));
@@ -84,7 +86,7 @@ fn bad_ids() {
     assert_eq!(stub.count(), 0);
 }
 
-/// `TestLookup` of the Go package: the whole lookup of a release and a cover, as the routes make it.
+/// The whole lookup of a release and a cover, as the routes make it.
 #[test]
 fn lookup_release_and_cover() {
     let toc = Toc { first: 1, last: 2, lead_out: 600, offsets: vec![150, 375] };

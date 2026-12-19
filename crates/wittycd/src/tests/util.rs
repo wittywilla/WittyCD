@@ -81,13 +81,17 @@ impl ReadFile for Mem {
 
 /// The item of a disc, and what its files hold.
 pub fn disc_item(id: &str, silent: bool) -> (Item, Arc<Mem>) {
-    let mem = Arc::new(Mem {
-        files: vec![
-            ("Album.cue".into(), CUE.as_bytes().to_vec()),
-            ("Album.bin".into(), if silent { vec![0u8; (SECTORS * 2352) as usize] } else { tone(0, SECTORS) }),
-        ],
-        ..Mem::default()
-    });
+    disc_item_with(id, silent, vec![])
+}
+
+/// The item of a disc with more files beside its sheet and image.
+pub fn disc_item_with(id: &str, silent: bool, more: Vec<(String, Vec<u8>)>) -> (Item, Arc<Mem>) {
+    let mut files = vec![
+        ("Album.cue".to_string(), CUE.as_bytes().to_vec()),
+        ("Album.bin".to_string(), if silent { vec![0u8; (SECTORS * 2352) as usize] } else { tone(0, SECTORS) }),
+    ];
+    files.extend(more);
+    let mem = Arc::new(Mem { files, ..Mem::default() });
     let files = mem
         .files
         .iter()
@@ -120,12 +124,22 @@ pub struct Fake {
     pub asked: Mutex<Vec<String>>,
     /// The `transcode` requests.
     pub transcodes: Mutex<Vec<Value>>,
+    /// Play sessions started and ended: `start <session> <item> <person>`, `end <session>`.
+    pub plays: Arc<Mutex<Vec<String>>>,
+    /// The server refuses to start a play, as when the person's screen time is used up.
+    pub no_play: bool,
+    /// This person's settings for the module, as saved.
+    pub settings: Mutex<BTreeMap<String, Value>>,
 }
 
 impl Fake {
     /// A server with the test disc, as this person.
     pub fn with_disc(id: i64, admin: bool) -> Self {
-        let (item, mem) = disc_item(DISC, false);
+        Self::with_item(id, admin, disc_item(DISC, false))
+    }
+
+    /// A server with this disc, as this person.
+    pub fn with_item(id: i64, admin: bool, (item, mem): (Item, Arc<Mem>)) -> Self {
         Self {
             person: Some(Person { id, name: format!("user {id}"), admin, ..Person::default() }),
             items: Mutex::new(BTreeMap::from([(DISC.to_string(), item)])),
@@ -168,11 +182,12 @@ impl Server for Fake {
     }
 
     async fn my_settings(&self) -> Result<BTreeMap<String, Value>, Problem> {
-        Ok(BTreeMap::new())
+        Ok(self.settings.lock().unwrap().clone())
     }
 
     async fn put_my_settings(&self, values: BTreeMap<String, Value>) -> Result<(), Problem> {
         self.asked.lock().unwrap().push(format!("settings {}", serde_json::to_string(&values).unwrap()));
+        self.settings.lock().unwrap().extend(values);
         Ok(())
     }
 
@@ -187,6 +202,17 @@ impl Server for Fake {
 
     fn reader(&self, _item: &str) -> Arc<dyn ReadFile> {
         self.mem.clone().expect("this fake has files")
+    }
+
+    async fn start_play(&self, it: &Item, person: i64) -> Result<(String, crate::plays::End), Problem> {
+        if self.no_play {
+            return Err(Problem::new(403, "WM4012", "Screen time is used up", "no screen time left today"));
+        }
+        let mut plays = self.plays.lock().unwrap();
+        let id = format!("p{}", plays.len() + 1);
+        plays.push(format!("start {id} {} {person}", it.id));
+        let (log, ended) = (self.plays.clone(), id.clone());
+        Ok((id, Box::new(move || log.lock().unwrap().push(format!("end {ended}")))))
     }
 
     fn foreign(&self, _item: &str) -> Option<Arc<dyn Foreign>> {

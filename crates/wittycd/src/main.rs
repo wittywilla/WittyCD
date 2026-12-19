@@ -28,6 +28,7 @@ mod discs;
 mod host;
 mod itemfs;
 mod lookup;
+mod plays;
 mod routes;
 mod scan;
 #[cfg(test)]
@@ -57,7 +58,8 @@ fn main() -> ExitCode {
 
 /// The module: what it answers.
 fn module(st: Arc<State>) -> Module {
-    let (sweep, busy, desc, source, check) = (st.clone(), st.clone(), st.clone(), st.clone(), st.clone());
+    let (sweep, busy, desc, source, check, ident, stopped) =
+        (st.clone(), st.clone(), st.clone(), st.clone(), st.clone(), st.clone(), st.clone());
     Module::new()
         .routes(routes::router(st))
         .start(move |_| {
@@ -68,8 +70,19 @@ fn module(st: Arc<State>) -> Module {
                     loop {
                         tokio::time::sleep(Duration::from_secs(60)).await;
                         st.discs.sweep();
+                        st.plays.sweep(std::time::Instant::now());
                     }
                 });
+                Ok(())
+            }
+        })
+        // The server ended a play (screen time, the kind turned off, signed out): its streams stop.
+        .event(witty::events::SESSION_STOPPED, move |_, e| {
+            let st = stopped.clone();
+            async move {
+                if let Some(session) = e.data.get("session").and_then(|v| v.as_str()) {
+                    st.plays.stopped(session);
+                }
                 Ok(())
             }
         })
@@ -83,25 +96,28 @@ fn module(st: Arc<State>) -> Module {
             let st = source.clone();
             async move { routes::do_source(&CxServer(&cx), &st, &req).await }
         })
+        .command(routes::IDENTIFY, move |cx, q| {
+            let st = ident.clone();
+            async move { routes::do_identify_command(&CxServer(&cx), &st, &q).await }
+        })
         .check(routes::CHECK, move |_| {
             let st = check.clone();
             async move { Ok(routes::run_discs_check(&st).await) }
         })
 }
 
-/// scanIdentify. A bare image is read through `readScanFile` to see whether it is an audio CD
-/// (LIB-022); everything else is judged by its name.
+/// scanIdentify: a file is judged by what it holds, read through `readScanFile` (LIB-022).
 async fn identify(cx: &Cx, i: witty::module::Identify) -> Result<witty::module::Identified, Problem> {
-    if !scan::needs_reading(&i) {
-        return Ok(scan::identify(&i, None));
+    if !scan::wanted(&i) {
+        return Ok(witty::module::Identified::default());
     }
-    let read: Arc<dyn scan::ScanRead> = Arc::new(host::HostScanReader {
+    let read = Arc::new(host::HostScanReader {
         host: cx.host().clone(),
         library: i.library.clone(),
-        path: i.path.clone(),
+        sent: (i.path.clone(), i.size),
         rt: tokio::runtime::Handle::current(),
     });
-    tokio::task::spawn_blocking(move || scan::identify(&i, Some(read)))
+    tokio::task::spawn_blocking(move || scan::identify(&i, read))
         .await
         .map_err(|_| Problem::new(500, "WM3004", "Something went wrong", "the scan's reader stopped"))
 }

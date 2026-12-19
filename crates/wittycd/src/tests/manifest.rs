@@ -2,7 +2,7 @@
 // Copyright (C) 2026 WittyWilla and contributors
 
 //! `witty.json`, `api.json`, `screens.json` and `settings.json` against the program: that the files a
-//! host reads describe what this program does (Go's `sdui_test.go` and `integration_test.go`).
+//! host reads describe what this program does.
 
 use crate::{
     lookup::HOSTS,
@@ -39,7 +39,7 @@ fn operations() -> Vec<(String, String, String)> {
     out
 }
 
-/// Go `TestIntegrationFile`: `witty.json` is what the program is.
+/// `witty.json` is what the program is: its processes, permissions, routes and settings.
 #[test]
 fn integration_file() {
     let m = json("witty.json");
@@ -127,7 +127,7 @@ async fn api_json_is_the_routes_of_the_program() {
     }
 }
 
-/// Go `TestSDUIFileIsCurrent`: `screens.json` is the document of this program, whose parts the
+/// `screens.json` is the document of this program, whose parts the
 /// program answers.
 #[test]
 fn sdui_file_is_current() {
@@ -141,16 +141,12 @@ fn sdui_file_is_current() {
     assert_eq!(src["type"], format!("{}.{}", routes::MODULE, routes::SOURCE));
     assert_eq!(src["params"][0]["name"], "item");
     assert_eq!(src["paged"], true);
-    // Its command is the one the rows run, and it calls the route that chooses the names.
+    // Its command is the one the rows run: the module's own command, which answers with a refresh.
     let cmds = ui["commands"].as_array().unwrap();
     assert_eq!(cmds.len(), 1);
     assert_eq!(cmds[0]["op"], routes::IDENTIFY_OP);
     assert_eq!(cmds[0]["params"][0]["name"], "release", "the rows' parameter");
-    assert_eq!(cmds[0]["body"], r#"{"releaseId":"{release}"}"#);
-    let call = cmds[0]["call"].as_str().unwrap();
-    let (method, path, _) =
-        operations().into_iter().find(|o| o.2 == call).unwrap_or_else(|| panic!("{call} is not an operation of api.json"));
-    assert_eq!((method.as_str(), path.as_str()), ("POST", "/cds/{id}/identify"));
+    assert!(cmds[0].get("call").is_none() && cmds[0].get("body").is_none(), "a module command, not a route: {}", cmds[0]);
     assert!(
         ui.get("settings").is_none_or(|s| s.as_array().is_some_and(Vec::is_empty)),
         "UI declares settings the program doesn't hear about"
@@ -176,7 +172,8 @@ fn sdui_file_is_current() {
     assert!(m["views"].get(native.split_once('.').unwrap().1).is_some());
 }
 
-/// Go `TestSDUIMatchesTheManifest`.
+/// `screens.json` belongs to this module: its sources, commands and pages are under the manifest's
+/// id, and the manifest is for module API 7 and lists it as its one document.
 #[test]
 fn sdui_matches_the_manifest() {
     let m = json("witty.json");

@@ -91,9 +91,19 @@ impl ItemFs {
         Some(parts.join("/"))
     }
 
+    /// The item's file at `path`: the one of that name, else the only one whose name differs from
+    /// it in ASCII letter case alone, as a sheet written on another system may spell it (the rule
+    /// the server uses for a scan's files).
     fn file(&self, path: &Path) -> Option<&File> {
         let r = Self::rel(path)?;
-        self.files.iter().find(|f| f.name == r)
+        if let Some(f) = self.files.iter().find(|f| f.name == r) {
+            return Some(f);
+        }
+        let mut folded = self.files.iter().filter(|f| f.name.eq_ignore_ascii_case(&r));
+        match (folded.next(), folded.next()) {
+            (Some(f), None) => Some(f),
+            _ => None,
+        }
     }
 
     fn is_dir(&self, path: &Path) -> bool {

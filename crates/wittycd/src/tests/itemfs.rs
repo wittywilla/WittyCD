@@ -68,6 +68,20 @@ fn the_item_is_a_folder_with_nothing_outside_it() {
     }
 }
 
+/// A sheet written on another system may spell its image in other letters: the one file that
+/// differs only in case is it, and two such files are neither.
+#[test]
+fn a_name_in_other_letters_is_the_one_file_spelled_so() {
+    let (_, mem) = disc_item("5", false);
+    let fs = fs_of(&mem);
+    assert_eq!(fs.stat(&ItemFs::path_of("ALBUM.BIN")).unwrap().len, fs.stat(&ItemFs::path_of("Album.bin")).unwrap().len);
+    assert!(fs.open(&ItemFs::path_of("album.cue")).is_ok());
+    let f = |i: i64, n: &str| File { index: i, name: n.into(), size: 1 };
+    let two = ItemFs::new(vec![f(0, "a.bin"), f(1, "A.BIN")], mem.clone(), None, None);
+    assert!(two.stat(&ItemFs::path_of("a.bin")).is_ok(), "the exact name first");
+    assert!(two.stat(&ItemFs::path_of("A.bin")).is_err(), "neither of two");
+}
+
 #[test]
 fn the_image_of_an_item() {
     let f = |n: &str| File { index: 0, name: n.into(), size: 1 };
@@ -129,22 +143,8 @@ async fn the_check_of_open_discs() {
 }
 
 #[tokio::test]
-async fn scan_identify_and_describe() {
-    use crate::scan::{describe, group_of, identify};
-    use witty::module::Identify;
-    let i = |path: &str, kind: &str| {
-        identify(&Identify { library: "1".into(), kind: kind.into(), path: path.into(), ..Default::default() }, None)
-    };
-    let a = i("Band/Band - Album.cue", "music");
-    assert!(a.claim);
-    assert_eq!((a.kind.as_deref(), a.title.as_deref()), (Some("cd"), Some("Album")));
-    assert_eq!(a.group, Some(group_of("Band/Band - Album.bin")), "a sheet and its image are one item");
-    assert!(i("x/a.CHD", "discs").claim && i("x/a.nrg", "").claim && i("x/a.bin", "music").claim);
-    assert!(!i("x/a.iso", "music").claim, "a .iso that can't be read is left to the host");
-    assert!(i("x/a.img", "music").claim, "a .img that can't be read is taken by its name");
-    assert!(!i("x/._a.cue", "music").claim, "a resource fork isn't a disc");
-    assert!(!i("x/a.cue", "movies").claim, "another kind of library");
-    assert!(!i("x/a.txt", "music").claim);
+async fn scan_describe() {
+    use crate::scan::describe;
     let (item, mem) = disc_item("5", false);
     let d = Discs::default().open(&item, mem, None, None).unwrap();
     let described = describe(&d);

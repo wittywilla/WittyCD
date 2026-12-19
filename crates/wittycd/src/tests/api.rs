@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 WittyWilla and contributors
 
-//! The routes and the matches source, against a stand-in server and a stand-in MusicBrainz
-//! (Go's `api/api_test.go`).
+//! The routes and the matches source, against a stand-in server and a stand-in MusicBrainz.
 
 use super::util::{DISC, Fake, REL, Stub, releases};
 use crate::{
     lookup::Client,
-    routes::{self, State, do_cover, do_get, do_identify, do_matches, do_put_settings, do_settings, do_source},
+    routes::{self, State, do_cover, do_get, do_identify, do_identify_command, do_matches, do_put_settings, do_settings, do_source},
 };
 use serde_json::{Value, json};
 use std::sync::Arc;
 use witty::module::SourceRequest;
+
+/// A release whose "cover" is a web page.
+const NOT_A_PICTURE: &str = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+/// A release with no cover.
+const NO_COVER: &str = "66666666-7777-8888-9999-000000000000";
 
 /// A state whose lookups go to a stand-in MusicBrainz that knows the disc as one release.
 fn state() -> (Arc<State>, Stub) {
@@ -29,6 +33,8 @@ fn state() -> (Arc<State>, Stub) {
             (200, "application/json", serde_json::to_vec(&serde_json::from_slice::<Value>(&releases(&id)).unwrap()["releases"][0]).unwrap())
         } else if t.starts_with(&format!("/cover/release/{REL}/front-250")) {
             (200, "image/jpeg", vec![0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])
+        } else if t.starts_with(&format!("/cover/release/{NOT_A_PICTURE}/front-250")) {
+            (200, "image/jpeg", b"<html>a page, not a picture</html>".to_vec())
         } else {
             (404, "text/plain", vec![])
         }
@@ -49,7 +55,7 @@ fn problem_of<T: std::fmt::Debug>(r: Result<T, witty::Problem>) -> witty::Proble
     r.expect_err("it should have been refused")
 }
 
-/// Go `TestRoutes`: matches, identify, the server's refusals passed on, and what is checked here too.
+/// The routes answer as documented: matches, identify, the server's refusals passed on, and what is checked here too.
 #[tokio::test]
 async fn routes() {
     let (st, _stub) = state();
@@ -101,6 +107,34 @@ async fn identify_goes_back_to_the_discs_own_names() {
     assert_eq!(p.status, 502, "{p:?}");
 }
 
+/// The page command: the disc takes a release's names and the page refreshes; a release that isn't
+/// an id is the field's error (200, the form stays open); only an administrator, and only for a
+/// disc.
+#[tokio::test]
+async fn the_identify_command_answers_as_a_page_command_does() {
+    let (st, _stub) = state();
+    let s = Fake::with_disc(1, true);
+    let ask = |item: Option<&str>, release: Value| witty::module::CommandRequest {
+        screen: "wittycd-identify".into(),
+        section: Some("matches".into()),
+        item: item.map(str::to_string),
+        params: [("release".to_string(), release)].into(),
+    };
+    let a = do_identify_command(&s, &st, &ask(Some(DISC), json!(REL))).await.unwrap();
+    assert_eq!(serde_json::to_value(&a).unwrap(), json!({"refresh": true}));
+    let last = s.asked().into_iter().rfind(|a| a.starts_with("update")).unwrap();
+    assert!(last.contains(&format!("\"wittycd.releaseId\":\"{REL}\"")), "{last}");
+    let back = do_identify_command(&s, &st, &ask(Some(DISC), json!(""))).await.unwrap();
+    assert_eq!(serde_json::to_value(&back).unwrap(), json!({"refresh": true}));
+    for bad in [json!("nonsense"), json!(7)] {
+        let a = do_identify_command(&s, &st, &ask(Some(DISC), bad)).await.unwrap();
+        assert_eq!(serde_json::to_value(&a).unwrap(), json!({"errors": {"release": "That isn't a MusicBrainz release."}}));
+    }
+    assert_eq!(problem_of(do_identify_command(&s, &st, &ask(None, json!(REL))).await).status, 400, "no disc");
+    let user = Fake::with_disc(1, false);
+    assert_eq!(problem_of(do_identify_command(&user, &st, &ask(Some(DISC), json!(REL))).await).status, 403);
+}
+
 /// The cover route sends only a picture, and only for a release id.
 #[tokio::test]
 async fn cover_is_a_picture_for_a_release() {
@@ -112,9 +146,49 @@ async fn cover_is_a_picture_for_a_release() {
     let before = stub.count();
     assert_eq!(problem_of(do_cover(&s, &st, DISC, "../../etc").await).status, 404);
     assert_eq!(stub.count(), before, "a bad id never reaches the network");
+    for release in [NOT_A_PICTURE, NO_COVER] {
+        let p = problem_of(do_cover(&s, &st, DISC, release).await);
+        assert_eq!((p.status, p.detail.as_str()), (404, "no cover"), "{release}");
+    }
+    assert!(stub.count() > before, "those were asked for");
 }
 
-/// Go `TestItems`: the source of matches.
+/// GET /cds/{id}/graphics (RT1-043): a karaoke disc's CD+G packets, 96 bytes a sector, the six
+/// low bits of each byte; from sector 0 and 7500 sectors when not said; 400 outside 0.. and
+/// 1..=45000; 404 for a disc with no graphics; base64 JSON for the view.
+#[tokio::test]
+async fn graphics_are_a_karaoke_discs_packets() {
+    use axum::body::to_bytes;
+    use routes::{GraphicsQuery, do_graphics};
+    let (st, _stub) = state();
+    let cdg: Vec<u8> = (0..super::util::SECTORS * 96).map(|i| (i % 251) as u8).collect();
+    let s = Fake::with_item(1, false, super::util::disc_item_with(DISC, false, vec![("Album.cdg".into(), cdg.clone())]));
+    let q = |from: Option<&str>, sectors: Option<&str>, encoding: &str| GraphicsQuery {
+        from: from.map(str::to_string),
+        sectors: sectors.map(str::to_string),
+        encoding: encoding.into(),
+    };
+    let r = do_graphics(&s, &st, DISC, &q(Some("10"), Some("5"), "")).await.unwrap();
+    assert_eq!(r.headers()["content-type"], "application/octet-stream");
+    let b = to_bytes(r.into_body(), 1 << 20).await.unwrap();
+    let want: Vec<u8> = cdg[10 * 96..15 * 96].iter().map(|b| b & 0x3f).collect();
+    assert_eq!(b[..], want[..]);
+    let all = do_graphics(&s, &st, DISC, &q(None, None, "base64")).await.unwrap();
+    let v: Value = serde_json::from_slice(&to_bytes(all.into_body(), 4 << 20).await.unwrap()).unwrap();
+    assert_eq!((v["from"].clone(), v["sectors"].clone()), (json!(0), json!(7500)), "the defaults");
+    use base64::prelude::{BASE64_STANDARD, Engine};
+    let data = BASE64_STANDARD.decode(v["data"].as_str().unwrap()).unwrap();
+    assert_eq!(data.len(), 7500 * 96);
+    assert_eq!(data[..96], cdg[..96].iter().map(|b| b & 0x3f).collect::<Vec<_>>()[..]);
+    for (from, sectors) in [(Some("-1"), None), (None, Some("0")), (None, Some("45001"))] {
+        assert_eq!(problem_of(do_graphics(&s, &st, DISC, &q(from, sectors, "")).await).status, 400, "{from:?} {sectors:?}");
+    }
+    assert!(do_graphics(&s, &st, DISC, &q(None, Some("45000"), "")).await.is_ok(), "45000 is allowed");
+    let plain = Fake::with_disc(1, false);
+    assert_eq!(problem_of(do_graphics(&plain, &st, DISC, &q(None, None, "")).await).status, 404, "no graphics on this disc");
+}
+
+/// The matches source lists the albums a disc may be, for the screen that picks one.
 #[tokio::test]
 async fn items() {
     let (st, _stub) = state();
@@ -126,7 +200,7 @@ async fn items() {
     assert_eq!(m["title"], "Album");
     assert_eq!(m["subtitle"], "Band · 1999 · disc 1 of 2");
     assert_eq!(m["badges"], json!(["Exact"]));
-    assert_eq!(m["action"]["op"], "wittycd.identify");
+    assert_eq!(m["action"]["op"], "wittycd:identify");
     assert_eq!(m["action"]["item"], "5");
     assert_eq!(m["action"]["params"]["release"], REL);
     assert_eq!(ans.items[1]["action"]["params"]["release"], "", "the disc's own names");
@@ -167,6 +241,25 @@ async fn the_disc_for_a_player() {
     assert_eq!(problem_of(do_get(&s, &st, DISC).await).status, 404);
 }
 
+/// The insert sound and effect a player is told of follow the person's settings: on by default,
+/// off once turned off, on again once turned back on.
+#[tokio::test]
+async fn insert_sound_follows_the_setting() {
+    let (st, _stub) = state();
+    let s = Fake::with_disc(1, false);
+    let v = do_get(&s, &st, DISC).await.unwrap();
+    assert!(v.insert_sound && v.insert_effect, "on by default");
+    do_put_settings(&s, &json!({"values": {"insertSound": false}})).await.unwrap();
+    let v = do_get(&s, &st, DISC).await.unwrap();
+    assert!(!v.insert_sound, "off once turned off");
+    assert!(v.insert_effect, "the effect is its own setting");
+    do_put_settings(&s, &json!({"values": {"insertSound": true, "insertEffect": false}})).await.unwrap();
+    let v = do_get(&s, &st, DISC).await.unwrap();
+    assert!(v.insert_sound && !v.insert_effect, "each follows its own value");
+    let json = serde_json::to_value(&v).unwrap();
+    assert_eq!((json["insertSound"].clone(), json["insertEffect"].clone()), (json!(true), json!(false)), "as the player reads them");
+}
+
 /// Settings go to the server as they came.
 #[tokio::test]
 async fn settings_pass_through() {
@@ -182,7 +275,7 @@ async fn settings_pass_through() {
 async fn compressed_is_made_from_the_stream_route() {
     let s = Fake::with_disc(1, false);
     let b = routes::CompressedBody { tracks: Some(vec![2, 3]), loops: Some(2), start: Some(44100), deemphasis: Some("0".into()) };
-    let a = routes::do_compressed(&s, DISC, &b).await.unwrap();
+    let a = routes::do_compressed(&s, &Arc::new(State::default()), DISC, &b).await.unwrap();
     assert_eq!(a, json!({"url": "/hls/x/index.m3u8", "session": "s1"}));
     let sent = s.transcodes.lock().unwrap()[0].clone();
     assert_eq!(sent["route"]["operationId"], "cdStream");
@@ -192,16 +285,16 @@ async fn compressed_is_made_from_the_stream_route() {
     assert_eq!(sent["start"], json!(1.0));
 }
 
-/// Go `TestDual`: one program is the module and the command-line tool. With arguments it is the
+/// One program is the module and the command-line tool. With arguments it is the
 /// tool, and never starts the module; with none it is the module.
 #[test]
 fn dual() {
     let (mut out, mut err) = (vec![], vec![]);
     assert_eq!(crate::cli::main(&[], &mut out, &mut err), None, "no arguments: the module");
-    assert_eq!(crate::cli::main(&["version".into()], &mut out, &mut err), Some(0));
+    assert_eq!(crate::cli::main(&["--version".into()], &mut out, &mut err), Some(0));
     assert!(String::from_utf8_lossy(&out).starts_with(&format!("wittycd {}", env!("CARGO_PKG_VERSION"))));
-    assert_eq!(crate::cli::main(&["--help".into()], &mut out, &mut err), Some(2), "anything it doesn't know prints the usage");
-    assert!(String::from_utf8_lossy(&err).contains("wittycd info"));
+    assert_eq!(crate::cli::main(&["nope".into()], &mut out, &mut err), Some(2), "anything it doesn't know prints the usage");
+    assert!(String::from_utf8_lossy(&err).contains("Usage: wittycd"));
     // The module builds, with its routes, and answers its source and check.
     let module = crate::module(Arc::new(State::default()));
     drop(module);

@@ -18,9 +18,9 @@ fn run(args: &[&str]) -> (Option<i32>, String, String) {
 fn info_json_on_a_cue_image() {
     let dir = tempfile::tempdir().unwrap();
     let cue = write_disc(dir.path(), false);
-    let (code, out, err) = run(&["info", "-json", cue.to_str().unwrap()]);
+    let (code, out, err) = run(&["info", "--json", cue.to_str().unwrap()]);
     assert_eq!((code, err.as_str()), (Some(0), ""));
-    assert!(out.starts_with("{\n  \""), "indented by two spaces as the Go tool did: {out}");
+    assert!(out.starts_with("{\n  \""), "indented: {out}");
     assert!(out.ends_with("}\n"));
     let v: Value = serde_json::from_str(&out).unwrap();
     assert_eq!(v["format"], "cue");
@@ -53,7 +53,7 @@ fn info_text_lists_the_tracks() {
 fn check_json_and_its_exit_codes() {
     let dir = tempfile::tempdir().unwrap();
     let cue = write_disc(dir.path(), false);
-    let (code, out, err) = run(&["check", "-json", cue.to_str().unwrap()]);
+    let (code, out, err) = run(&["check", "--json", cue.to_str().unwrap()]);
     assert_eq!((code, err.as_str()), (Some(0), ""), "{out}");
     let v: Value = serde_json::from_str(&out).unwrap();
     assert_eq!(v["worst"], "ok", "{v}");
@@ -67,7 +67,7 @@ fn check_json_and_its_exit_codes() {
     // An image that is silent throughout is a problem, and the exit code says so.
     let quiet = tempfile::tempdir().unwrap();
     let cue = write_disc(quiet.path(), true);
-    let (code, out, _) = run(&["check", "-json", cue.to_str().unwrap()]);
+    let (code, out, _) = run(&["check", "--json", cue.to_str().unwrap()]);
     assert_eq!(code, Some(1), "{out}");
     let v: Value = serde_json::from_str(&out).unwrap();
     assert_eq!(v["worst"], "problem");
@@ -82,17 +82,17 @@ fn exit_codes_for_what_can_go_wrong() {
     let dir = tempfile::tempdir().unwrap();
     let cue = write_disc(dir.path(), false);
     let cue = cue.to_str().unwrap();
-    // No image, too many, and nothing to do: usage, 2.
-    for args in [&["info"][..], &["check"], &["info", "a", "b"], &["check", "-json", "a", "b"]] {
+    // No image, too many, an unknown flag or command: usage on stderr, 2.
+    for args in [&["info"][..], &["check"], &["info", "a", "b"], &["check", "--json", "a", "b"], &["info", "--frob", "a"], &["frobnicate"]]
+    {
         let (code, out, err) = run(args);
         assert_eq!((code, out.as_str()), (Some(2), ""), "{args:?}");
-        assert!(err.starts_with("usage: cd info [-json] <image> | cd check [-json] <image>"), "{err}");
+        assert!(err.contains("Usage: wittycd"), "{err}");
     }
-    // As the Go tool had it, a lone -json is taken for the image's name.
-    assert_eq!(run(&["info", "-json"]).0, Some(1));
-    let (code, _, err) = run(&["frobnicate"]);
-    assert_eq!(code, Some(2));
-    assert!(err.contains("wittycd info  [-json] <image>"), "{err}");
+    // Help is asked for, so it goes to stdout and succeeds.
+    let (code, out, _) = run(&["--help"]);
+    assert_eq!(code, Some(0));
+    assert!(out.contains("info") && out.contains("check") && out.contains(".cue"), "{out}");
     // An image that can't be opened: 1, with the reason on stderr, nothing on stdout.
     let (code, out, err) = run(&["info", dir.path().join("none.cue").to_str().unwrap()]);
     assert_eq!((code, out.as_str()), (Some(1), ""));
@@ -103,7 +103,7 @@ fn exit_codes_for_what_can_go_wrong() {
     // Run with no arguments it is the module, not the tool.
     assert_eq!(run(&[]).0, None);
     // A version for a bug report.
-    assert_eq!(run(&["--version"]).1, format!("wittycd {}\n", env!("CARGO_PKG_VERSION")));
+    assert_eq!(run(&["--version"]), (Some(0), format!("wittycd {}\n", env!("CARGO_PKG_VERSION")), String::new()));
 }
 
 #[test]
@@ -111,11 +111,4 @@ fn msf_counts_sectors() {
     assert_eq!(cli::msf(0), "00:00:00");
     assert_eq!(cli::msf(75 * 61 + 3), "01:01:03");
     assert_eq!(cli::msf(-76), "-00:01:01");
-}
-
-/// JSON as Go's encoder wrote it, since reports and scripts rely on it.
-#[test]
-fn json_is_written_as_go_did() {
-    let v = serde_json::json!({"a": 1.0, "b": "<&>", "c": [1.5, 2]});
-    assert_eq!(cli::go_json(&v).unwrap(), "{\n  \"a\": 1,\n  \"b\": \"\\u003c\\u0026\\u003e\",\n  \"c\": [\n    1.5,\n    2\n  ]\n}\n");
 }
