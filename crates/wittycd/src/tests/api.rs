@@ -14,7 +14,7 @@ use std::sync::Arc;
 use witty::module::SourceRequest;
 
 /// A release whose "cover" is a web page.
-const NOT_A_PICTURE: &str = "11111111-2222-3333-4444-555555555555";
+const NOT_A_PICTURE: &str = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 /// A release with no cover.
 const NO_COVER: &str = "66666666-7777-8888-9999-000000000000";
 
