@@ -28,9 +28,9 @@ use std::{
 };
 use tokio::sync::{Semaphore, mpsc};
 use witty::{
-    Cx, Problem,
+    Answer, Cx, Problem,
     host::{Item, ItemPatch},
-    module::{CommandAnswer, CommandRequest, Described, SourceAnswer, SourceRequest},
+    module::{CommandRequest, Described, SourceAnswer, SourceRequest},
     web::{Json, Router},
 };
 use witty_disc_image::{Disc, ErrorKind, SAMPLE_BYTES, SAMPLE_RATE, Severity, Stream, Toc};
@@ -783,7 +783,7 @@ pub async fn do_identify<S: Server>(s: &S, st: &Arc<State>, id: &str, body: &[u8
 /// The page command `wittycd:identify`, which the matches' rows run: the disc (the item) takes a
 /// release's names (`params.release`), or its own with "". Answers a refresh, so the page shows
 /// the disc's new names; a release that isn't a MusicBrainz id is the field's error.
-pub async fn do_identify_command<S: Server>(s: &S, st: &Arc<State>, q: &CommandRequest) -> Result<CommandAnswer, Problem> {
+pub async fn do_identify_command<S: Server>(s: &S, st: &Arc<State>, q: &CommandRequest) -> Result<Answer, Problem> {
     admin(s)?;
     let Some(id) = q.item.as_deref().filter(|i| !i.is_empty()) else {
         return Err(problem(400, "expected the disc as the item"));
@@ -792,12 +792,11 @@ pub async fn do_identify_command<S: Server>(s: &S, st: &Arc<State>, q: &CommandR
         None => "",
         Some(Value::String(r)) if r.is_empty() || lookup::valid_id(r) => r.as_str(),
         Some(_) => {
-            let errors = json!({"release": "That isn't a MusicBrainz release."});
-            return Ok(BTreeMap::from([("errors".to_string(), errors)]));
+            return Ok(Answer::errors([("release", "That isn't a MusicBrainz release.")]));
         }
     };
     use_names(s, st, id, release).await?;
-    Ok(BTreeMap::from([("refresh".to_string(), Value::Bool(true))]))
+    Ok(Answer::refresh())
 }
 
 /// What a scan learns about a disc: what it says about itself and, unless the administrator turned
@@ -994,7 +993,7 @@ pub async fn do_source<S: Server>(s: &S, st: &Arc<State>, req: &SourceRequest) -
         rows.truncate(l);
         next = Some((offset + l).to_string());
     }
-    Ok(SourceAnswer { items: rows, next, total: None })
+    Ok(SourceAnswer { items: rows, next, ..Default::default() })
 }
 
 // ---------------------------------------------------------------- the check
