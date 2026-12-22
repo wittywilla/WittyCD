@@ -3,7 +3,7 @@
 
 //! The module's tests. They run the routes against a stand-in for the server that records what it is
 //! asked, a stand-in for MusicBrainz on this computer, and discs made here: no outside network, no
-//! sound. Each parity row names its test in `docs/port-notes/module.md`.
+//! sound.
 //!
 //! - `api`: the routes and the matches source.
 //! - `manifest`: `witty.json`, `api.json` and `screens.json` against the program.
