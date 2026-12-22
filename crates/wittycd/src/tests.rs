@@ -6,18 +6,16 @@
 //! sound. Each parity row names its test in `docs/port-notes/module.md`.
 //!
 //! - `api`: the routes and the matches source.
-//! - `lookup`: finding an album.
 //! - `manifest`: `witty.json`, `api.json` and `screens.json` against the program.
 //! - `stream`: the stream route's byte ranges, and FLAC from a sample.
 //! - `cli`: `wittycd info` and `check`, their output and exit codes.
-//! - `engine`: the engine has no network code.
+//! - `engine`: the module has no network code of its own.
 //! - `itemfs`: an item's files read in blocks, and the open discs.
 
 mod api;
 mod cli;
 mod engine;
 mod itemfs;
-mod lookup;
 mod manifest;
 mod plays;
 mod scan;

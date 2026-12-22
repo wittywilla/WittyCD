@@ -7,7 +7,6 @@
 use crate::{
     discs::Discs,
     host::{CxServer, Server},
-    lookup::{self, ATTRIBUTION, Match},
 };
 use axum::{
     body::{Body, Bytes},
@@ -37,6 +36,7 @@ use witty_disc_image::{
     Disc, ErrorKind, SAMPLE_BYTES, SAMPLE_RATE, Severity, Stream, Toc,
     ripsum::{TrackSums, Verdict},
 };
+use wittycd_lookup::{self as lookup, ATTRIBUTION, Match};
 
 /// The module's id, which namespaces its fields on items.
 pub const MODULE: &str = "wittycd";
@@ -84,7 +84,7 @@ impl Default for State {
     fn default() -> Self {
         Self {
             discs: Discs::default(),
-            lookup: lookup::Client::default(),
+            lookup: crate::lookup_client(),
             lookup_failed: Mutex::default(),
             slots: Arc::new(Semaphore::new(STREAM_SLOTS)),
             data: witty::data(),
@@ -725,8 +725,9 @@ pub async fn do_matches<S: Server>(s: &S, st: &Arc<State>, id: &str) -> Result<V
     let d = open(s, st, &it).await?;
     let toc = d.toc();
     let c = st.lookup.clone();
-    let t2 = toc.clone();
-    let ms = tokio::time::timeout(LOOKUP_TIME, blocking(move || c.find(&t2, LOOKUP_TIME)))
+    // A disc with no tracks to look up is one nobody knows.
+    let disc = lookup::Query::of(&toc).ok();
+    let ms = tokio::time::timeout(LOOKUP_TIME, blocking(move || disc.map_or(Ok(vec![]), |d| c.find(&d, LOOKUP_TIME))))
         .await
         .map_err(|_| problem(502, "MusicBrainz took too long to answer"))??
         .map_err(|e| problem(502, e.to_string()))?;
@@ -905,8 +906,9 @@ async fn scan_lookup(st: &Arc<State>, toc: Toc) -> Option<Vec<Match>> {
     if failed().is_some_and(|at| at.elapsed() < LOOKUP_PAUSE) {
         return None;
     }
+    let Ok(disc) = lookup::Query::of(&toc) else { return Some(vec![]) };
     let c = st.lookup.clone();
-    let found = tokio::time::timeout(SCAN_LOOKUP_TIME, blocking(move || c.find(&toc, SCAN_LOOKUP_TIME))).await;
+    let found = tokio::time::timeout(SCAN_LOOKUP_TIME, blocking(move || c.find(&disc, SCAN_LOOKUP_TIME))).await;
     let found = found.ok().and_then(Result::ok).and_then(Result::ok);
     *failed() = found.is_none().then(Instant::now);
     found

@@ -1,0 +1,24 @@
+[package]
+name = "wittycd-lookup"
+description = "Finds out which album an audio CD is, and what other people's copies of it hold, from its table of contents alone. For any program: it knows no server."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# A stand-in service on this computer, for the tests of whoever uses the crate.
+stand-in = []
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+# TLS with rustls's own default provider, aws-lc-rs, which has post-quantum key exchange.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+witty-disc-image = { workspace = true, features = ["audio"] }
+
+[lints]
+workspace = true

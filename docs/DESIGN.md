@@ -11,8 +11,10 @@ proves it, are in [port-notes/module.md](port-notes/module.md).
   below among them, are in WittyDisc's `crates/witty-disc-image/src/tests/`; WittyCD opens discs with
   `Disc::open_audio`.
 - **`crates/wittycd`, the module and the command-line tool in one binary**: `wittycd info|check` is the tool; with no
-  arguments it is the module that a host starts. It holds the routes (`api.json`), the album lookup, the scan's
+  arguments it is the module that a host starts. It holds the routes (`api.json`), the scan's
   identify and describe, the administrator's check of open discs, and the matches source of `screens.json`.
+- **`crates/wittycd-lookup`, which album a disc is**, for any program: MusicBrainz, the Cover Art Archive and the
+  databases of other people's copies.
 - **The player, `views.player`**: the TypeScript page in `src/`, built by `scripts/build.mjs` into `web/dist/player`.
   It talks only to the bridge (`src/host.ts`). `screens.json` has a page `wittycd-player` as the fallback for apps that
   draw no views, and the page `wittycd-identify` ("Find this album").
@@ -25,8 +27,9 @@ proves it, are in [port-notes/module.md](port-notes/module.md).
 - **`miniz_oxide` for deflate** (CHD hunks), writing into a buffer of exactly the hunk's size.
 - **The engine reads only through `fs::Fs`.** The module's `ItemFs` is an item's files as a made-up folder, so a sheet
   finds what it names beside it and nothing outside; the tests use the same trait over memory.
-- **Lookups moved into the module**, through the host's egress proxy (`HTTPS_PROXY`), one request a second for the
-  whole program, only to the hosts `witty.json` lists (`lookup::host_allowed`). The engine has no network code, and a
+- **Lookups are a library, `crates/wittycd-lookup`**, that knows no server, so the player uses the same one. Its caller
+  gives the program's name, the proxy (here the host's egress proxy, `HTTPS_PROXY`) and the hosts it may reach (here
+  the ones `witty.json` lists). Redirects are held to that list too. One request a second for the whole program. The engine has no network code, and a
   test greps for it (CD-057).
 - **Images are read through `readItemFile` in 256 KiB blocks** with a bounded cache of 8 blocks (2 MiB) for each disc.
 - **At most 4 discs are open**, each let go of after 5 idle minutes (a sweep every minute); a disc whose files changed

@@ -35,7 +35,7 @@ CCD and NRG are tested against images built to their published descriptions. CHD
 
 ## How it fits
 
-WittyCD is a module of WittyMediaServer, written in Rust: one program that the server starts when a disc is needed, and stops after five idle minutes. The engine (`witty-disc-image`, in WittyDisc, shared with the DVD and Blu-ray modules and WittyMediaPlayer) has no network code and reads files only through its `Fs` trait, which the module backs with the server's `readItemFile`. The module (`crates/wittycd`) holds the routes, the album lookup, the library scan and the command line. The player is in `src/`. See [docs/DESIGN.md](docs/DESIGN.md) for the decisions.
+WittyCD is a module of WittyMediaServer, written in Rust: one program that the server starts when a disc is needed, and stops after five idle minutes. The engine (`witty-disc-image`, in WittyDisc, shared with the DVD and Blu-ray modules and WittyMediaPlayer) has no network code and reads files only through its `Fs` trait, which the module backs with the server's `readItemFile`. The module (`crates/wittycd`) holds the routes, the library scan and the command line, and `crates/wittycd-lookup` finds which album a disc is, for any program. The player is in `src/`. See [docs/DESIGN.md](docs/DESIGN.md) for the decisions.
 
 ## How to get it
 
@@ -57,7 +57,7 @@ witty check --strict
 witty test
 ```
 
-`witty` is the SDK's tool (`cargo install --git https://github.com/wittywilla/WittyModule --branch testing witty-cli`). The tests use no outside network and make no sound.
+`witty` is the SDK's tool (`cargo install --git https://github.com/wittywilla/WittyMediaSDK --branch testing witty-cli`). The tests use no outside network and make no sound.
 
 To look at an image by hand:
 

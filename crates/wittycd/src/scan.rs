@@ -96,13 +96,10 @@ pub fn identify(i: &Identify, src: Arc<dyn RangeSource>) -> Identified {
 /// The name of the cover picture beside a disc, if there is one: named after the disc, else as covers
 /// usually are. Only a picture's first bytes are read.
 fn cover_beside(src: &dyn RangeSource, rel: &str, stem: &str) -> Option<String> {
-    [stem, "cover", "folder", "front"]
-        .iter()
-        .flat_map(|name| [".jpg", ".png"].map(|end| format!("{name}{end}")))
-        .find(|name| {
-            let path = Path::new(rel).with_file_name(name);
-            path.to_str().is_some_and(|p| src.read_range(p, 0, 12).is_ok_and(|r| crate::lookup::poster_type(&r.bytes).is_some()))
-        })
+    [stem, "cover", "folder", "front"].iter().flat_map(|name| [".jpg", ".png"].map(|end| format!("{name}{end}"))).find(|name| {
+        let path = Path::new(rel).with_file_name(name);
+        path.to_str().is_some_and(|p| src.read_range(p, 0, 12).is_ok_and(|r| wittycd_lookup::poster_type(&r.bytes).is_some()))
+    })
 }
 
 /// What a disc says about itself, for the library.
