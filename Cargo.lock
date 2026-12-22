@@ -2506,14 +2506,47 @@ dependencies = [
 ]
 
 [[package]]
+name = "witty-disc-check"
+version = "0.5.0"
+source = "git+https://github.com/wittywilla/WittyDisc?rev=9411616960bed673233f7e96aff5dd762c0e445e#9411616960bed673233f7e96aff5dd762c0e445e"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+ "tokio",
+ "witty",
+ "witty-disc-fs",
+ "witty-disc-image",
+ "witty-disc-session",
+]
+
+[[package]]
+name = "witty-disc-fs"
+version = "0.5.0"
+source = "git+https://github.com/wittywilla/WittyDisc?rev=9411616960bed673233f7e96aff5dd762c0e445e#9411616960bed673233f7e96aff5dd762c0e445e"
+dependencies = [
+ "witty-isofs",
+]
+
+[[package]]
 name = "witty-disc-image"
 version = "0.5.0"
-source = "git+https://github.com/wittywilla/WittyDisc?rev=08e94274ed68dde5bb89d60a630dfd6f28163958#08e94274ed68dde5bb89d60a630dfd6f28163958"
+source = "git+https://github.com/wittywilla/WittyDisc?rev=9411616960bed673233f7e96aff5dd762c0e445e#9411616960bed673233f7e96aff5dd762c0e445e"
 dependencies = [
  "base64 0.22.1",
  "miniz_oxide 0.8.9",
  "serde",
  "sha1",
+]
+
+[[package]]
+name = "witty-disc-session"
+version = "0.5.0"
+source = "git+https://github.com/wittywilla/WittyDisc?rev=9411616960bed673233f7e96aff5dd762c0e445e#9411616960bed673233f7e96aff5dd762c0e445e"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "witty-disc-fs",
 ]
 
 [[package]]
@@ -2587,6 +2620,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "witty-isofs"
+version = "0.5.0"
+source = "git+https://github.com/wittywilla/WittyDisc?rev=9411616960bed673233f7e96aff5dd762c0e445e#9411616960bed673233f7e96aff5dd762c0e445e"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "witty-manifest"
 version = "0.10.0-alpha"
 source = "git+https://github.com/wittywilla/WittyModule?rev=86125d3c35e99d0511fd0cd207973772d66d908d#86125d3c35e99d0511fd0cd207973772d66d908d"
@@ -2642,6 +2684,7 @@ dependencies = [
  "tower",
  "ureq",
  "witty",
+ "witty-disc-check",
  "witty-disc-image",
  "witty-host",
  "witty-manifest",

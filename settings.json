@@ -9,6 +9,12 @@
       "description": "When a library is scanned, asks MusicBrainz which album a disc is. Only the disc's table of contents is sent: no names and no audio. An administrator can always look a disc up by hand.",
       "default": true
     },
+    "compareCopies": {
+      "type": "boolean",
+      "title": "Compare discs with other people's copies",
+      "description": "When a disc is checked, compares each track's checksum with the ones other people's copies gave, in the AccurateRip and CUETools databases, to tell whether it was copied without a mistake. Only the disc's table of contents is sent: the checksums are compared on this server, and no names and no audio are sent.",
+      "default": false
+    },
     "quality": {
       "type": "string",
       "title": "Sound quality",

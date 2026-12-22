@@ -43,19 +43,36 @@
       "optional": true
     },
     {
+      "capability": "history.read",
+      "why": "Starts a disc where the person left it.",
+      "optional": true
+    },
+    {
+      "capability": "history.write",
+      "why": "Keeps the place a person got to on a disc, for them alone, so it carries on from there.",
+      "optional": true
+    },
+    {
+      "capability": "diagnose",
+      "why": "Reads a disc image an administrator picks in diagnostics, to say what is wrong with it. Nothing is written or sent."
+    },
+    {
       "capability": "network",
-      "why": "Asks MusicBrainz which album a disc is and fetches covers from the Cover Art Archive (pictures at the Internet Archive). Only the disc's table of contents is sent: no names, no audio, nothing else.",
+      "why": "Asks MusicBrainz which album a disc is and fetches covers from the Cover Art Archive (pictures at the Internet Archive). When an administrator turns on comparing discs with other people's copies, asks the AccurateRip and CUETools databases for the checksums they know. Only the disc's table of contents is sent: no names, no audio, nothing else.",
       "hosts": [
         "musicbrainz.org",
         "coverartarchive.org",
         "archive.org",
-        "*.archive.org"
+        "*.archive.org",
+        "www.accuraterip.com",
+        "db.cue.tools"
       ]
     }
   ],
   "events": {
     "subscribe": [
-      "session.stopped"
+      "session.stopped",
+      "task.cancelled"
     ]
   },
   "processes": {
@@ -153,7 +170,27 @@
         "label": "Audio CDs open now read without a problem",
         "process": "main"
       }
-    ]
+    ],
+    "diagnose": {
+      "process": "main",
+      "kinds": [
+        {
+          "name": "cd",
+          "title": "Audio CD image",
+          "extensions": [
+            ".cue",
+            ".toc",
+            ".ccd",
+            ".mds",
+            ".nrg",
+            ".chd",
+            ".iso",
+            ".img",
+            ".bin"
+          ]
+        }
+      ]
+    }
   },
   "views": {
     "player": {

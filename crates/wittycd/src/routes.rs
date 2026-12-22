@@ -29,11 +29,14 @@ use std::{
 use tokio::sync::{Semaphore, mpsc};
 use witty::{
     Answer, Cx, Problem,
-    host::{Item, ItemPatch},
+    host::{HistoryPut, Item, ItemPatch},
     module::{CommandRequest, Described, SourceAnswer, SourceRequest},
     web::{Json, Router},
 };
-use witty_disc_image::{Disc, ErrorKind, SAMPLE_BYTES, SAMPLE_RATE, Severity, Stream, Toc};
+use witty_disc_image::{
+    Disc, ErrorKind, SAMPLE_BYTES, SAMPLE_RATE, Severity, Stream, Toc,
+    ripsum::{TrackSums, Verdict},
+};
 
 /// The module's id, which namespaces its fields on items.
 pub const MODULE: &str = "wittycd";
@@ -116,9 +119,9 @@ pub async fn cd_item<S: Server>(s: &S, id: &str) -> Result<Item, Problem> {
         return Err(problem(404, "no such disc"));
     }
     let it = s.item(id).await?;
-    // The host keeps a kind of its own for a claimed item ("movie"), so the files tell; opening the
-    // disc then judges it by what it holds.
-    if !it.files.iter().any(|f| crate::scan::is_image(&f.name)) {
+    // The host keeps a kind of its own for a claimed item ("movie") and doesn't say which module
+    // claimed it, so the files tell; opening the disc then judges it by what it holds.
+    if it.kind != KIND && !it.files.iter().any(|f| crate::scan::is_image(&f.name)) {
         return Err(problem(404, "no such disc"));
     }
     Ok(it)
@@ -211,12 +214,11 @@ pub struct CdView {
     pub samples: i64,
     /// How long it plays.
     pub duration_sec: f64,
-    /// This person's place on the disc. SDK: there is no playback progress in the Host API yet,
-    /// so it is always 0.
+    /// Where this person left the disc, in seconds into the whole-disc stream.
     pub position_sec: f64,
     /// Every track, data tracks too.
     pub tracks: Vec<TrackView>,
-    /// Audio in track 1's pregap.
+    /// Audio in track 1's pregap, which plays as track 0.
     pub hidden_track: bool,
     /// CD+G pictures.
     pub has_graphics: bool,
@@ -342,7 +344,40 @@ pub async fn do_get<S: Server>(s: &S, st: &Arc<State>, id: &str) -> Result<CdVie
     let it = cd_item(s, id).await?;
     let d = open(s, st, &it).await?;
     let settings = s.my_settings().await.unwrap_or_default();
-    view_of(&it, &d, s.granted("transcode").await, &settings)
+    let mut v = view_of(&it, &d, s.granted("transcode").await, &settings)?;
+    if let Some(p) = s.person() {
+        let length = v.samples as f64 / SAMPLE_RATE as f64;
+        // A place at the very end is a disc that was played to it: it starts over.
+        v.position_sec =
+            Some(s.position(&it.id, &p.id).await).filter(|at| at.is_finite() && *at > 0.0 && *at < length - 5.0).unwrap_or(0.0);
+    }
+    Ok(v)
+}
+
+/// The body of `saveCdPosition`.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct PositionBody {
+    /// Seconds into the whole-disc stream; 0 forgets the place.
+    #[serde(rename = "positionSec")]
+    pub position_sec: f64,
+    /// The disc played to its end.
+    #[serde(default)]
+    pub done: Option<bool>,
+}
+
+/// PUT /cds/{id}/position: keeps where the person asking has got to. The place is kept for nobody
+/// else, whatever the body says.
+pub async fn do_position<S: Server>(s: &S, id: &str, b: &PositionBody) -> Result<(), Problem> {
+    let person = s.person().ok_or_else(|| problem(403, "Only a person has a place on a disc."))?;
+    if !b.position_sec.is_finite() || b.position_sec < 0.0 {
+        return Err(problem(400, "positionSec is seconds, 0 or more"));
+    }
+    let it = cd_item(s, id).await?;
+    if !s.granted("history.write").await {
+        return Ok(());
+    }
+    let put = HistoryPut { person: person.id, position: Some(b.position_sec), done: b.done };
+    s.save_position(&it.id, put).await
 }
 
 // ---------------------------------------------------------------- the stream
@@ -351,7 +386,7 @@ pub async fn do_get<S: Server>(s: &S, st: &Arc<State>, id: &str) -> Result<CdVie
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct StreamQuery {
-    /// Track numbers in the order to play, separated by commas; the whole disc as laid out when
+    /// Track numbers in the order to play (0 is the hidden track), separated by commas; the whole disc as laid out when
     /// left out.
     pub tracks: String,
     /// How many times round.
@@ -1040,13 +1075,63 @@ pub fn diagnose(d: &Disc) -> (Vec<Diag>, witty_disc_image::Report) {
     (out, r)
 }
 
-/// POST /cds/{id}/check: "Check this disc", for an administrator. Reads every audio sector.
+/// Compares a disc's tracks with other people's copies. The databases are asked first: the disc is
+/// read only when one of them knows it. `None` for a disc they couldn't know.
+pub fn compare(c: &lookup::Client, d: &Disc) -> Option<Result<Verdict, String>> {
+    let toc = d.rip_toc()?;
+    let known = match c.copies(&toc) {
+        Ok(k) => k,
+        Err(e) => return Some(Err(format!("The databases of other people's copies can't be reached just now: {e}"))),
+    };
+    // Checksums of nothing tell which tracks they know at all.
+    let blank = |number| TrackSums { number, accurate_rip_1: 0, accurate_rip_2: 0, ctdb: 0 };
+    let blanks: Vec<TrackSums> = toc.spans().iter().map(|t| blank(t.number)).collect();
+    let nothing = known.compare(&toc, &blanks);
+    if nothing.tracks.iter().all(|t| t.matches().is_none()) {
+        return Some(Ok(nothing));
+    }
+    match d.track_sums(&toc, &mut |_| true) {
+        Ok(sums) => Some(Ok(known.compare(&toc, &sums.unwrap_or_default()))),
+        Err(e) => Some(Err(format!("The disc couldn't be read to compare it: {e}"))),
+    }
+}
+
+/// The lines of a comparison: the whole, then each track that differs. A track that differs is no
+/// problem by itself: another pressing does too.
+pub fn compared(r: &Result<Verdict, String>) -> Vec<Diag> {
+    const TITLE: &str = "Other people's copies";
+    let line = |severity, title: String, what: String| Diag { severity, title, what };
+    match r {
+        Err(e) => vec![line("info", TITLE.into(), e.clone())],
+        Ok(v) => {
+            let all = !v.tracks.is_empty() && v.tracks.iter().all(|t| t.matches() == Some(true));
+            let differ = v.tracks.iter().filter(|t| t.matches() == Some(false));
+            std::iter::once(line(if all { "ok" } else { "info" }, TITLE.into(), v.summary.clone()))
+                .chain(differ.map(|t| line("info", format!("Track {}", t.number), t.text())))
+                .collect()
+        }
+    }
+}
+
+/// POST /cds/{id}/check: "Check this disc", for an administrator. Reads every audio sector, and
+/// compares the tracks with other people's copies when `compareCopies` is on.
 pub async fn do_check<S: Server>(s: &S, st: &Arc<State>, id: &str) -> Result<Value, Problem> {
     admin(s)?;
     let it = cd_item(s, id).await?;
     let d = open(s, st, &it).await?;
-    let (diag, r) = blocking(move || diagnose(&d)).await?;
-    Ok(json!({ "label": "Audio CD", "ok": r.worst != Severity::Problem, "summary": r.summary, "findings": diag, "report": r }))
+    let online = s.compares_copies().await.then(|| st.lookup.clone());
+    let (mut diag, r, copies) = blocking(move || {
+        let (diag, r) = diagnose(&d);
+        let copies = online.and_then(|c| compare(&c, &d));
+        (diag, r, copies)
+    })
+    .await?;
+    diag.extend(copies.iter().flat_map(compared));
+    let mut out = json!({ "label": "Audio CD", "ok": r.worst != Severity::Problem, "summary": r.summary, "findings": diag, "report": r });
+    if let Some(Ok(v)) = copies {
+        out["copies"] = json!(v);
+    }
+    Ok(out)
 }
 
 /// The administrator's diagnostics' check `discs`: every disc open now, read whole.
@@ -1106,6 +1191,12 @@ pub fn router(state: Arc<State>) -> Router {
         .route(
             "/cds/{id}",
             get(|cx: Cx, St(st): S, Path(id): Path<String>| async move { do_get(&CxServer(&cx), &st, &id).await.map(Json) }),
+        )
+        .route(
+            "/cds/{id}/position",
+            put(|cx: Cx, Path(id): Path<String>, Json(b): Json<PositionBody>| async move {
+                do_position(&CxServer(&cx), &id, &b).await.map(|()| StatusCode::NO_CONTENT)
+            }),
         )
         .route(
             "/cds/{item}/stream",

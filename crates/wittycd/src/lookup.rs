@@ -9,6 +9,9 @@
 //! [`Client`] in the program shares one gate, so that holds however many there are. Their data is
 //! CC0; cover pictures belong to their owners. Show [`ATTRIBUTION`] wherever their data is used.
 //!
+//! It also asks the public databases of other people's copies, when an administrator has turned
+//! that on or `wittycd check --compare` is used: again with the table of contents alone.
+//!
 //! This is the module's only network code (the engine crate has none). Requests go out through the
 //! host's egress proxy, which the host gives as `HTTPS_PROXY` / `HTTP_PROXY`.
 
@@ -18,7 +21,10 @@ use std::{
     sync::Mutex,
     time::{Duration, Instant},
 };
-use witty_disc_image::Toc;
+use witty_disc_image::{
+    ACCURATE_RIP_HOST, CTDB_HOST, Toc,
+    ripsum::{self, Known, RipToc},
+};
 
 /// What to show wherever their data is used.
 pub const ATTRIBUTION: &str = "Album data from MusicBrainz (CC0). Covers from the Cover Art Archive.";
@@ -31,7 +37,7 @@ pub fn user_agent() -> String {
 
 /// The hosts a lookup reaches, as `witty.json`'s `network` permission lists them. A cover's
 /// address on coverartarchive.org redirects to the Internet Archive, which holds the pictures.
-pub const HOSTS: &[&str] = &["musicbrainz.org", "coverartarchive.org", "archive.org", "*.archive.org"];
+pub const HOSTS: &[&str] = &["musicbrainz.org", "coverartarchive.org", "archive.org", "*.archive.org", ACCURATE_RIP_HOST, CTDB_HOST];
 
 /// Whether an address is on one of [`HOSTS`]: `https`, and the name as listed, or under a listed
 /// `*.` name. Nothing else is asked, whatever an identifier or a redirect says.
@@ -180,6 +186,8 @@ pub struct Client {
     pub base: Option<String>,
     /// Replaces the Cover Art Archive's address in tests.
     pub cover_base: Option<String>,
+    /// Replaces the address of both databases of other people's copies in tests.
+    pub copies_base: Option<String>,
     /// Replaces the client name sent.
     pub user_agent: Option<String>,
     /// Skips the wait that keeps the program to a request a second. For tests against a stand-in
@@ -336,7 +344,11 @@ impl Client {
             .http_status_as_error(false)
             .user_agent(self.user_agent.clone().unwrap_or_else(user_agent))
             // A stand-in on this computer is asked directly, never through the proxy.
-            .proxy(if self.base.is_some() || self.cover_base.is_some() { None } else { ureq::Proxy::try_from_env() })
+            .proxy(if self.base.is_some() || self.cover_base.is_some() || self.copies_base.is_some() {
+                None
+            } else {
+                ureq::Proxy::try_from_env()
+            })
             // TLS through aws-lc-rs, post-quantum key exchange first. Every request goes through the
             // host's egress proxy (`HTTPS_PROXY`), which allows only the manifest's network hosts.
             .tls_config(
@@ -403,6 +415,26 @@ impl Client {
         out.sort_by_key(rank);
         out.truncate(25);
         Ok(out)
+    }
+
+    /// What the public databases know of other people's copies of a disc.
+    pub fn copies(&self, toc: &RipToc) -> Result<Known, String> {
+        let agent = self.agent(Duration::from_secs(20));
+        ripsum::look_up(toc, &mut |host, path| {
+            let url = match &self.copies_base {
+                Some(base) => format!("{base}{path}"),
+                None => format!("https://{host}{path}"),
+            };
+            self.allowed(&url, self.copies_base.is_some()).map_err(|e| e.to_string())?;
+            let mut res = agent.get(&url).call().map_err(|e| e.to_string())?;
+            match res.status().as_u16() {
+                404 => return Ok(None),
+                200 => {}
+                s => return Err(format!("{host} answered {s}")),
+            }
+            let body = res.body_mut().with_config().limit(ripsum::MAX_ANSWER as u64).read_to_vec();
+            body.map(Some).map_err(|_| format!("{host}'s answer can't be read"))
+        })
     }
 
     /// One release by its ID, for when a person picked it.

@@ -21,7 +21,8 @@ ureq = { version = "3", default-features = false, features = ["rustls-no-provide
 # TLS with rustls's own default provider, aws-lc-rs, which has post-quantum key exchange.
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 witty = { git = "https://github.com/wittywilla/WittyModule", rev = "86125d3c35e99d0511fd0cd207973772d66d908d" }
-witty-disc-image = { git = "https://github.com/wittywilla/WittyDisc", rev = "08e94274ed68dde5bb89d60a630dfd6f28163958", features = ["audio"] }
+witty-disc-check = { git = "https://github.com/wittywilla/WittyDisc", rev = "9411616960bed673233f7e96aff5dd762c0e445e", features = ["cd", "module"] }
+witty-disc-image = { git = "https://github.com/wittywilla/WittyDisc", rev = "9411616960bed673233f7e96aff5dd762c0e445e", features = ["audio"] }
 
 [dev-dependencies]
 tempfile = "3"

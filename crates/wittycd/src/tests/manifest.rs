@@ -82,13 +82,19 @@ fn manifest_names_what_the_program_uses() {
     }
     let caps: BTreeSet<String> =
         m["permissions"].as_array().unwrap().iter().map(|p| p["capability"].as_str().unwrap().to_string()).collect();
-    for needed in ["library.read", "library.write", "media.read", "network"] {
+    for needed in ["library.read", "library.write", "media.read", "network", "history.read", "history.write", "diagnose"] {
         assert!(caps.contains(needed), "{needed}");
     }
     // The administrator's check is the one the program registers, on the process that runs it.
     let c = &m["extends"]["checks"][0];
     assert_eq!((&c["id"], &c["process"]), (&Value::from(routes::CHECK), &Value::from("main")));
     assert!(m["processes"].get("main").is_some());
+    // An image picked in diagnostics is one of the files the scan takes, and stopping it is heard of.
+    let d = &m["extends"]["diagnose"];
+    assert_eq!(d["process"], "main");
+    assert_eq!((d["kinds"].as_array().unwrap().len(), &d["kinds"][0]["name"]), (1, &Value::from("cd")));
+    assert_eq!(strings(&d["kinds"][0]["extensions"]), EXTENSIONS);
+    assert!(strings(&m["events"]["subscribe"]).iter().any(|e| e == "task.cancelled"));
     // The cache of open discs is bounded as the manifest's memory limit assumes.
     assert_eq!(m["processes"]["main"]["idleStop"], "5m");
     assert_eq!((crate::discs::MAX_OPEN, crate::discs::IDLE.as_secs()), (4, 300));
@@ -99,7 +105,7 @@ fn manifest_names_what_the_program_uses() {
 async fn api_json_is_the_routes_of_the_program() {
     let router = routes::router(Arc::new(State::default()));
     let ops = operations();
-    assert_eq!(ops.len(), 10);
+    assert_eq!(ops.len(), 11);
     for (method, path, id) in &ops {
         let uri = path.replace("{id}", "5");
         let r = router.clone().oneshot(Request::builder().method(method.as_str()).uri(&uri).body(Body::empty()).unwrap()).await.unwrap();
@@ -203,6 +209,11 @@ fn settings_are_declared_for_each_person() {
     }
     assert_eq!(props["findAlbums"]["default"], true);
     assert!(props["findAlbums"]["x-witty-scope"].is_null(), "an administrator's, for the whole server");
+    // Asking about other people's copies is off until an administrator turns it on, and says what is sent.
+    let copies = &props["compareCopies"];
+    assert_eq!(copies["default"], false);
+    assert!(copies["x-witty-scope"].is_null());
+    assert!(copies["description"].as_str().unwrap().contains("Only the disc's table of contents is sent"));
     assert_eq!(s["additionalProperties"], false);
 }
 

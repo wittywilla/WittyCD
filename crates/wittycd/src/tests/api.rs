@@ -7,7 +7,8 @@ use super::util::{DISC, Fake, REL, Stub, releases};
 use crate::{
     lookup::Client,
     routes::{
-        self, State, do_cover, do_describe, do_get, do_identify, do_identify_command, do_matches, do_put_settings, do_settings, do_source,
+        self, PositionBody, State, do_check, do_cover, do_describe, do_get, do_identify, do_identify_command, do_matches, do_position,
+        do_put_settings, do_settings, do_source,
     },
 };
 use serde_json::{Value, json};
@@ -132,7 +133,8 @@ async fn a_films_disc_image_is_refused() {
     let size = film.len() as i64;
     let mem = Arc::new(super::util::Mem { files: vec![("Film.iso".into(), film)], ..Default::default() });
     let files = vec![witty::host::ItemFile { name: "Film.iso".into(), path: "Film.iso".into(), size, ..Default::default() }];
-    let it = witty::host::Item { id: DISC.into(), library: "1".into(), kind: "movie".into(), title: "Film".into(), files, ..Default::default() };
+    let it =
+        witty::host::Item { id: DISC.into(), library: "1".into(), kind: "movie".into(), title: "Film".into(), files, ..Default::default() };
     let s = Fake::with_item(1, true, (it, mem));
     assert_eq!(problem_of(do_get(&s, &st, DISC).await).status, 422);
     assert_eq!(problem_of(do_matches(&s, &st, DISC).await).status, 422);
@@ -402,6 +404,79 @@ async fn insert_sound_follows_the_setting() {
     assert!(v.insert_sound && !v.insert_effect, "each follows its own value");
     let json = serde_json::to_value(&v).unwrap();
     assert_eq!((json["insertSound"].clone(), json["insertEffect"].clone()), (json!(true), json!(false)), "as the player reads them");
+}
+
+/// A person's place on a disc is kept for them alone, and the disc is given back with it; the start,
+/// the very end and nonsense are no place to carry on from.
+#[tokio::test]
+async fn a_disc_carries_on_where_the_person_left_it() {
+    let (st, _stub) = state();
+    let mut s = Fake::with_disc(1, false);
+    let at = |sec: f64| PositionBody { position_sec: sec, done: None };
+    // A server that doesn't let the module keep places is no error for the player.
+    do_position(&s, DISC, &at(8.0)).await.unwrap();
+    assert!(s.places.lock().unwrap().is_empty());
+    s.grants = vec!["history.write".into()];
+    do_position(&s, DISC, &at(8.0)).await.unwrap();
+    let who = crate::host::Server::person(&s).unwrap().id;
+    assert!(s.places.lock().unwrap().iter().all(|p| p.person == who && p.position == Some(8.0)));
+    assert_eq!(do_get(&s, &st, DISC).await.unwrap().position_sec, 8.0);
+    for (sec, want) in [(0.0, 0.0), (19.0, 0.0), (900.0, 0.0)] {
+        do_position(&s, DISC, &at(sec)).await.unwrap();
+        assert_eq!(do_get(&s, &st, DISC).await.unwrap().position_sec, want, "the disc is 20 seconds long: {sec}");
+    }
+    for sec in [-1.0, f64::NAN, f64::INFINITY] {
+        assert_eq!(problem_of(do_position(&s, DISC, &at(sec)).await).status, 400);
+    }
+    s.items.lock().unwrap().get_mut(DISC).unwrap().kind = "movie".into();
+    s.items.lock().unwrap().get_mut(DISC).unwrap().files.clear();
+    assert_eq!(problem_of(do_position(&s, DISC, &at(1.0)).await).status, 404);
+}
+
+/// A check asks nobody anything until the setting is on. Then it sends the table of contents alone,
+/// and says which tracks are the same as other people's copies.
+#[tokio::test]
+async fn a_check_compares_copies_only_when_that_is_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let cue = super::util::write_disc(dir.path(), false);
+    let d = witty_disc_image::Disc::open(Arc::new(witty_disc_image::fs::StdFs), &cue).unwrap();
+    let toc = d.rip_toc().unwrap();
+    let sums = d.track_sums(&toc, &mut |_| true).unwrap().unwrap();
+    // One copy of each track; the last one's differs.
+    let path = toc.accurate_rip_path();
+    let mut bin = vec![3u8];
+    for id in path.trim_end_matches(".bin").rsplit('-').take(3).collect::<Vec<_>>().into_iter().rev() {
+        bin.extend(u32::from_str_radix(id, 16).unwrap().to_le_bytes());
+    }
+    for t in &sums {
+        bin.push(7);
+        bin.extend((t.accurate_rip_2 ^ u32::from(t.number == 3)).to_le_bytes());
+        bin.extend([0; 4]);
+    }
+    let known = path.clone();
+    let stub = Stub::start(move |t| if t == known { (200, "application/octet-stream", bin.clone()) } else { (404, "text/plain", vec![]) });
+    let st =
+        Arc::new(State { lookup: Client { copies_base: Some(stub.base.clone()), unpaced: true, ..Client::default() }, ..State::default() });
+
+    let mut s = Fake::with_disc(1, true);
+    let v = do_check(&s, &st, DISC).await.unwrap();
+    assert!(v["copies"].is_null() && stub.asked.lock().unwrap().is_empty(), "off by default: {v}");
+    s.compares = true;
+    let v = do_check(&s, &st, DISC).await.unwrap();
+    let same: Vec<_> = v["copies"]["tracks"].as_array().unwrap().iter().map(|t| t["accurateRip"]["same"].as_u64().unwrap()).collect();
+    assert_eq!(same, [7, 7, 0], "{v}");
+    assert!(v["findings"].as_array().unwrap().iter().any(|f| f["title"] == "Track 3"), "{v}");
+    let asked: Vec<String> = stub.asked.lock().unwrap().iter().map(|r| r.target.clone()).collect();
+    assert_eq!(asked, [path, toc.ctdb_path()], "the table of contents, and nothing else");
+
+    // Databases that can't be reached don't fail the check.
+    let dead = Arc::new(State {
+        lookup: Client { copies_base: Some("http://127.0.0.1:1".into()), unpaced: true, ..Client::default() },
+        ..State::default()
+    });
+    let v = do_check(&s, &dead, DISC).await.unwrap();
+    assert!(v["copies"].is_null());
+    assert!(v["findings"].to_string().contains("can't be reached"), "{v}");
 }
 
 /// Settings go to the server as they came.
