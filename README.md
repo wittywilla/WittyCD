@@ -57,7 +57,7 @@ witty check --strict
 witty test
 ```
 
-`witty` is the SDK's tool (`cargo install --git https://github.com/wittywilla/WittyModule --branch testing witty-cli`). The tests use no outside network and make no sound.
+`witty` is the SDK's tool (`cargo install --git https://github.com/wittywilla/WittyMediaSDK --branch testing witty-cli`). The tests use no outside network and make no sound.
 
 To look at an image by hand:
 
