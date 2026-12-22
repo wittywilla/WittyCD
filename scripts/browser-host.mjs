@@ -104,7 +104,7 @@ export function fixtures(module) {
     if (url.pathname === '/media/silence.wav') return send(200, 'audio/wav', wav, { 'accept-ranges': 'none' })
     if (url.pathname.startsWith('/view/')) {
       const [, , name, ...rest] = url.pathname.split('/')
-      const file = join(module, 'web/dist', name, rest.join('/') || 'index.html')
+      const file = join(module, 'web/built', name, rest.join('/') || 'index.html')
       if (!existsSync(file)) return send(404, 'text/plain', 'no')
       // What a host gives a view: nothing, except its own files, and (the SDK's to settle) the host's media addresses.
       const csp = `sandbox allow-scripts; default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src http://${req.headers.host}; font-src 'self'; base-uri 'none'; form-action 'none'`

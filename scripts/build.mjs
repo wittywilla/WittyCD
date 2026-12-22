@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 WittyWilla and contributors
 // Builds the view of WittyCD (views.player in witty.json) into the folder its `root`
-// names: web/dist/player/ with an index.html, one script and one stylesheet. A view runs under strict
+// names: web/built/player/ with an index.html, one script and one stylesheet. A view runs under strict
 // content rules, so the page has no inline script or style and loads nothing from outside.
 //
 //   npm run build
@@ -33,7 +33,7 @@ const page = (title) => `<!doctype html>
 `
 
 /** Builds every view into `<out>/<view>/`. */
-export async function buildViews(out = join(root, 'web/dist')) {
+export async function buildViews(out = join(root, 'web/built')) {
   rmSync(out, { recursive: true, force: true })
   for (const [name, v] of Object.entries(views)) {
     const dir = join(out, name)
@@ -59,5 +59,5 @@ export async function buildViews(out = join(root, 'web/dist')) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   await buildViews()
-  console.log('Built web/dist/player')
+  console.log('Built web/built/player')
 }
