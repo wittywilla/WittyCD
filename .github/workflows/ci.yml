@@ -7,6 +7,7 @@ on:
   push:
     branches: [nightly, alpha]
   pull_request:
+    branches-ignore: [testing]
   workflow_dispatch:
 
 permissions: {}
