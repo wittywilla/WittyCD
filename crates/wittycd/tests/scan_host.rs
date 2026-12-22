@@ -51,7 +51,7 @@ fn module_dir() -> tempfile::TempDir {
     for f in ["witty.json", "api.json", "settings.json", "screens.json", "docs/description.md"] {
         std::fs::copy(root.join(f), dir.path().join(f)).unwrap();
     }
-    let view = dir.path().join("web/dist/player");
+    let view = dir.path().join("web/built/player");
     std::fs::create_dir_all(&view).unwrap();
     std::fs::write(view.join("index.html"), "<!doctype html>").unwrap();
     dir
