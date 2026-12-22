@@ -10,6 +10,7 @@
   "api": "7",
   "server": ">=0.10.0-alpha <0.11.0",
   "summary": "Audio CD images played as discs: gapless, with their tracks, indexes and CD-TEXT, in a CD player.",
+  "icon": "icon.svg",
   "description": "docs/description.md",
   "categories": [
     "discs",
@@ -58,7 +59,7 @@
     },
     {
       "capability": "network",
-      "why": "Asks MusicBrainz which album a disc is and fetches covers from the Cover Art Archive (pictures at the Internet Archive). When an administrator turns on comparing discs with other people's copies, asks the AccurateRip and CUETools databases for the checksums they know. Only the disc's table of contents is sent: no names, no audio, nothing else.",
+      "why": "Asks MusicBrainz and the Cover Art Archive what a disc is; if an administrator turns it on, AccurateRip and CUETools for checksums. Only the disc's table of contents is sent.",
       "hosts": [
         "musicbrainz.org",
         "coverartarchive.org",
@@ -201,5 +202,28 @@
         "autoplay"
       ]
     }
-  }
+  },
+  "bundled": [
+    {
+      "name": "react",
+      "version": "19.3.1",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/react/-/react-19.3.1.tgz",
+      "text": "licenses/react.txt"
+    },
+    {
+      "name": "react-dom",
+      "version": "19.3.1",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/react-dom/-/react-dom-19.3.1.tgz",
+      "text": "licenses/react.txt"
+    },
+    {
+      "name": "scheduler",
+      "version": "0.28.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/scheduler/-/scheduler-0.28.0.tgz",
+      "text": "licenses/react.txt"
+    }
+  ]
 }
