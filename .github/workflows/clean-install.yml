@@ -1,0 +1,62 @@
+# The module as a person gets it, with nothing else installed: packed the way a release packs it,
+# then its program, checked to load only what every system has, reads a whole audio CD image the
+# job makes. On Linux it runs in a bare Debian container with no network and 64 MB of memory, so
+# it can't lean on anything the build machine has. Nothing here is the owner's media.
+name: clean-install
+on:
+  push:
+    branches: [testing, nightly, alpha]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: clean-install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  clean-install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Rust, and llvm-objdump to list what the program loads
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup component add llvm-tools
+          bin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
+          echo "OBJDUMP=$bin/llvm-objdump" >> "$GITHUB_ENV"
+      - name: A C compiler for musl
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends musl-tools
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      - name: Build the web part
+        run: npm ci --ignore-scripts --no-audit --no-fund && npm run build
+      # Packs this system's platform as a release does, without a key.
+      - uses: wittywilla/WittyModule@86125d3c35e99d0511fd0cd207973772d66d908d # sdk/witty-0.10 at 86125d3
+        with:
+          strict: "true"
+          pack: "true"
+      - name: The packed program reads a made-up disc on a bare Debian
+        if: runner.os == 'Linux'
+        run: |
+          python3 scripts/clean-install.py dist/*.wmod "$RUNNER_TEMP/clean" "$OBJDUMP" -- \
+            docker run --rm --network none --memory 64m --read-only \
+              -v "$RUNNER_TEMP/clean:/work:ro" debian:stable-slim
+      - name: The packed program reads a made-up disc
+        if: runner.os != 'Linux'
+        run: python3 scripts/clean-install.py dist/*.wmod "$RUNNER_TEMP/clean" "$OBJDUMP"
