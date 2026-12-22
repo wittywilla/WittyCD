@@ -4,10 +4,8 @@
 # it can't lean on anything the build machine has. Nothing here is the owner's media.
 name: clean-install
 on:
-  push:
-    branches: [nightly, alpha]
   pull_request:
-    branches-ignore: [testing]
+    branches: [main, alpha]
   workflow_dispatch:
 
 permissions: {}
@@ -44,11 +42,11 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends musl-tools
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: 22
+          node-version: 26
       - name: Build the web part
         run: npm ci --ignore-scripts --no-audit --no-fund && npm run build
       # Packs this system's platform as a release does, without a key.
-      - uses: wittywilla/WittyMediaSDK@34772969b8f5627f186ce9a20e5abcaf39593c90 # testing at 3477296
+      - uses: wittywilla/WittyMediaSDK@34772969b8f5627f186ce9a20e5abcaf39593c90
         with:
           strict: "true"
           pack: "true"
