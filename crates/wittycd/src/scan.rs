@@ -90,7 +90,8 @@ pub fn identify(i: &Identify, src: Arc<dyn RangeSource>) -> Identified {
         _ => stem.to_string(),
     };
     let artwork = cover_beside(src.as_ref(), &rel, stem).map(|poster| Artwork { poster: Some(poster), ..Artwork::default() });
-    Identified { claim: true, kind: Some(crate::routes::KIND.into()), title: Some(title), group: None, files, artwork }
+    let kind = Some(crate::routes::KIND.to_string());
+    Identified { claim: true, kind: kind.clone(), module_kind: kind, title: Some(title), group: None, files, artwork }
 }
 
 /// The name of the cover picture beside a disc, if there is one: named after the disc, else as covers

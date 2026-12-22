@@ -118,6 +118,7 @@ fn a_sheetless_image_of_only_cd_audio_is_an_audio_cd() {
     }
     let (got, _) = scan("discs", "Band - Album.iso", &[("Band - Album.iso", tone(0, 600))]);
     assert_eq!((got.title.as_deref(), got.kind.as_deref()), (Some("Album"), Some("cd")));
+    assert_eq!(got.module_kind.as_deref(), Some("cd"), "WittyCD's own word, which the host keeps");
 }
 
 /// The cover beside a disc is its picture: one named after the disc first, and only a real picture.

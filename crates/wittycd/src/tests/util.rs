@@ -100,7 +100,17 @@ pub fn disc_item_with(id: &str, silent: bool, more: Vec<(String, Vec<u8>)>) -> (
             ..ItemFile::default()
         })
         .collect();
-    (Item { id: id.into(), library: "1".into(), kind: "movie".into(), title: "Test Pressing".into(), files, ..Item::default() }, mem)
+    let item = Item {
+        id: id.into(),
+        library: "1".into(),
+        kind: "movie".into(),
+        module: Some(crate::routes::MODULE.into()),
+        module_kind: Some(crate::routes::KIND.into()),
+        title: "Test Pressing".into(),
+        files,
+        ..Item::default()
+    };
+    (item, mem)
 }
 
 /// The server, as one person.
