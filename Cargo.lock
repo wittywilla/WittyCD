@@ -53,7 +53,7 @@ version = "1.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "76a5cf9d05ffa9c878c447b33b069605e890ebcd36d2761f86367873c2ecaa7f"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -64,7 +64,7 @@ checksum = "2c2d00c1b2d84cef823d89d4da02ad8ff1e76c969e029da990b40f16dc834221"
 dependencies = [
  "anstyle",
  "once_cell_polyfill",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -518,7 +518,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1324,7 +1324,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1629,7 +1629,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2022,7 +2022,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2336,26 +2336,6 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 [[package]]
 name = "witty"
 version = "0.10.0-alpha"
-source = "git+https://github.com/wittywilla/WittyMediaSDK?rev=1a48f7a96185fcec5dd194e1b4852981763abf12#1a48f7a96185fcec5dd194e1b4852981763abf12"
-dependencies = [
- "axum",
- "base64 0.22.1",
- "futures-util",
- "jiff",
- "serde",
- "serde_json",
- "serde_urlencoded",
- "subtle",
- "tokio",
- "tokio-tungstenite 0.29.0",
- "tower-http",
- "witty-api 0.10.0-alpha (git+https://github.com/wittywilla/WittyMediaSDK?rev=1a48f7a96185fcec5dd194e1b4852981763abf12)",
- "witty-screens 0.10.0-alpha (git+https://github.com/wittywilla/WittyMediaSDK?rev=1a48f7a96185fcec5dd194e1b4852981763abf12)",
-]
-
-[[package]]
-name = "witty"
-version = "0.10.0-alpha"
 source = "git+https://github.com/wittywilla/WittyMediaSDK?rev=34772969b8f5627f186ce9a20e5abcaf39593c90#34772969b8f5627f186ce9a20e5abcaf39593c90"
 dependencies = [
  "axum",
@@ -2369,26 +2349,8 @@ dependencies = [
  "tokio",
  "tokio-tungstenite 0.30.0",
  "tower-http",
- "witty-api 0.10.0-alpha (git+https://github.com/wittywilla/WittyMediaSDK?rev=34772969b8f5627f186ce9a20e5abcaf39593c90)",
- "witty-screens 0.10.0-alpha (git+https://github.com/wittywilla/WittyMediaSDK?rev=34772969b8f5627f186ce9a20e5abcaf39593c90)",
-]
-
-[[package]]
-name = "witty-api"
-version = "0.10.0-alpha"
-source = "git+https://github.com/wittywilla/WittyMediaSDK?rev=1a48f7a96185fcec5dd194e1b4852981763abf12#1a48f7a96185fcec5dd194e1b4852981763abf12"
-dependencies = [
- "axum",
- "base64 0.22.1",
- "http-body-util",
- "hyper",
- "hyper-util",
- "jiff",
- "percent-encoding",
- "serde",
- "serde_json",
- "tokio",
- "tower",
+ "witty-api",
+ "witty-screens",
 ]
 
 [[package]]
@@ -2430,12 +2392,12 @@ dependencies = [
 [[package]]
 name = "witty-disc-check"
 version = "0.5.0"
-source = "git+https://github.com/wittywilla/WittyDisc?rev=6f168e2e401845c3057bfd72fff2713d1583dbfd#6f168e2e401845c3057bfd72fff2713d1583dbfd"
+source = "git+https://github.com/wittywilla/WittyDisc?rev=30ae828cad85b9a95d18c8092d73341afb2090d5#30ae828cad85b9a95d18c8092d73341afb2090d5"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
  "tokio",
- "witty 0.10.0-alpha (git+https://github.com/wittywilla/WittyMediaSDK?rev=1a48f7a96185fcec5dd194e1b4852981763abf12)",
+ "witty",
  "witty-disc-fs",
  "witty-disc-image",
  "witty-disc-session",
@@ -2444,7 +2406,7 @@ dependencies = [
 [[package]]
 name = "witty-disc-fs"
 version = "0.5.0"
-source = "git+https://github.com/wittywilla/WittyDisc?rev=6f168e2e401845c3057bfd72fff2713d1583dbfd#6f168e2e401845c3057bfd72fff2713d1583dbfd"
+source = "git+https://github.com/wittywilla/WittyDisc?rev=30ae828cad85b9a95d18c8092d73341afb2090d5#30ae828cad85b9a95d18c8092d73341afb2090d5"
 dependencies = [
  "witty-isofs",
 ]
@@ -2452,18 +2414,19 @@ dependencies = [
 [[package]]
 name = "witty-disc-image"
 version = "0.5.0"
-source = "git+https://github.com/wittywilla/WittyDisc?rev=6f168e2e401845c3057bfd72fff2713d1583dbfd#6f168e2e401845c3057bfd72fff2713d1583dbfd"
+source = "git+https://github.com/wittywilla/WittyDisc?rev=30ae828cad85b9a95d18c8092d73341afb2090d5#30ae828cad85b9a95d18c8092d73341afb2090d5"
 dependencies = [
  "base64 0.22.1",
  "miniz_oxide 0.8.9",
  "serde",
  "sha1 0.10.7",
+ "witty-isofs",
 ]
 
 [[package]]
 name = "witty-disc-session"
 version = "0.5.0"
-source = "git+https://github.com/wittywilla/WittyDisc?rev=6f168e2e401845c3057bfd72fff2713d1583dbfd#6f168e2e401845c3057bfd72fff2713d1583dbfd"
+source = "git+https://github.com/wittywilla/WittyDisc?rev=30ae828cad85b9a95d18c8092d73341afb2090d5#30ae828cad85b9a95d18c8092d73341afb2090d5"
 dependencies = [
  "serde",
  "serde_json",
@@ -2498,13 +2461,13 @@ dependencies = [
  "sysinfo",
  "tempfile",
  "tokio",
- "witty-api 0.10.0-alpha (git+https://github.com/wittywilla/WittyMediaSDK?rev=34772969b8f5627f186ce9a20e5abcaf39593c90)",
+ "witty-api",
  "witty-diag",
  "witty-doc",
  "witty-hostkit",
  "witty-manifest",
  "witty-schemas",
- "witty-screens 0.10.0-alpha (git+https://github.com/wittywilla/WittyMediaSDK?rev=34772969b8f5627f186ce9a20e5abcaf39593c90)",
+ "witty-screens",
 ]
 
 [[package]]
@@ -2532,7 +2495,7 @@ dependencies = [
  "tokio",
  "tokio-tungstenite 0.30.0",
  "win32job",
- "witty-api 0.10.0-alpha (git+https://github.com/wittywilla/WittyMediaSDK?rev=34772969b8f5627f186ce9a20e5abcaf39593c90)",
+ "witty-api",
  "witty-diag",
  "witty-doc",
  "witty-manifest",
@@ -2544,7 +2507,7 @@ dependencies = [
 [[package]]
 name = "witty-isofs"
 version = "0.5.0"
-source = "git+https://github.com/wittywilla/WittyDisc?rev=6f168e2e401845c3057bfd72fff2713d1583dbfd#6f168e2e401845c3057bfd72fff2713d1583dbfd"
+source = "git+https://github.com/wittywilla/WittyDisc?rev=30ae828cad85b9a95d18c8092d73341afb2090d5#30ae828cad85b9a95d18c8092d73341afb2090d5"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -2586,21 +2549,6 @@ dependencies = [
 [[package]]
 name = "witty-screens"
 version = "0.10.0-alpha"
-source = "git+https://github.com/wittywilla/WittyMediaSDK?rev=1a48f7a96185fcec5dd194e1b4852981763abf12#1a48f7a96185fcec5dd194e1b4852981763abf12"
-dependencies = [
- "flate2",
- "jiff",
- "regex",
- "regex-lite",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "witty-screens"
-version = "0.10.0-alpha"
 source = "git+https://github.com/wittywilla/WittyMediaSDK?rev=34772969b8f5627f186ce9a20e5abcaf39593c90#34772969b8f5627f186ce9a20e5abcaf39593c90"
 dependencies = [
  "flate2",
@@ -2627,7 +2575,7 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tower",
- "witty 0.10.0-alpha (git+https://github.com/wittywilla/WittyMediaSDK?rev=34772969b8f5627f186ce9a20e5abcaf39593c90)",
+ "witty",
  "witty-disc-check",
  "witty-disc-image",
  "witty-host",
@@ -2707,7 +2655,7 @@ dependencies = [
  "memchr",
  "nix",
  "typed-path",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "zeroize",
 ]
 
