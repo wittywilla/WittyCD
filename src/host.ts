@@ -11,7 +11,7 @@ type Args = { path?: Record<string, string>; query?: Record<string, string>; bod
 
 /** The parts of the bridge (sdk/ts/bridge.js) the player uses. */
 export type Bridge = {
-  hello: { person: { name?: string; admin: boolean }; theme?: unknown; platform?: string }
+  hello: { person: { name?: string; admin: boolean }; theme?: unknown; device?: string }
   params: Record<string, unknown>
   call: (operation: string, args?: Args) => Promise<unknown>
   image: (item: string, opts?: { kind?: string; width?: number }) => Promise<{ url: string }>
@@ -70,7 +70,7 @@ export function hostOf(b: Bridge): Host {
   const track = p.track != null && p.track !== '' ? Number(p.track) : undefined
   return {
     admin: !!b.hello.person?.admin,
-    tv: b.hello.platform === 'tvos' || b.hello.platform === 'androidtv',
+    tv: b.hello.device === 'tv',
     params: { item: String(p.item ?? ''), play: String(p.play ?? '') === '1', track: Number.isFinite(track) ? track : undefined },
     disc: async (id) => (await b.call('getCd', { path: { id: s(id) } })) as CdDisc,
     // extends.players' stream: the host fills only a parameter named item.
@@ -84,7 +84,7 @@ export function hostOf(b: Bridge): Host {
     identify: async (id, releaseId) => (await b.call('identifyCd', { path: { id: s(id) }, body: { releaseId } })) as CdDisc,
     // A cover is an address from witty.media too: the view's img-src allows those.
     cover: (id, release) => b.media('cdCover', { path: { id: s(id) }, query: { release } }),
-    poster: async (id) => (await b.image(s(id), { kind: 'primary', width: 600 })).url,
+    poster: async (id) => (await b.image(s(id), { kind: 'poster', width: 600 })).url,
     settings: async () => {
       const r = (await b.call('getMySettings')) as { values?: Partial<Settings> }
       return { ...DEFAULT_SETTINGS, ...(r?.values ?? {}) }

@@ -115,7 +115,7 @@ async fn api_json_is_the_routes_of_the_program() {
     let ids: BTreeSet<_> = ops.iter().map(|o| &o.2).collect();
     assert_eq!(ids.len(), ops.len());
     let api = json("api.json");
-    for id in ["cdMatches", "identifyCd", "cdCover", "checkCd"] {
+    for id in ["cdMatches", "identifyCd", "checkCd"] {
         let op = api["paths"]
             .as_object()
             .unwrap()
@@ -201,6 +201,8 @@ fn settings_are_declared_for_each_person() {
     for k in ["quality", "insertEffect", "insertSound"] {
         assert_eq!(props[k]["x-witty-scope"], "person", "{k}");
     }
+    assert_eq!(props["findAlbums"]["default"], true);
+    assert!(props["findAlbums"]["x-witty-scope"].is_null(), "an administrator's, for the whole server");
     assert_eq!(s["additionalProperties"], false);
 }
 

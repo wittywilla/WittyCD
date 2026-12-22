@@ -5,7 +5,7 @@
 //! itself (`scanDescribe`).
 
 use std::{path::Path, sync::Arc};
-use witty::module::{Described, Identified, Identify};
+use witty::module::{Artwork, Described, Identified, Identify};
 use witty_disc_image::{
     Disc, MAX_SECTORS, SECTOR_BYTES,
     fs::range::{RangeFs, RangeSource, relative},
@@ -21,6 +21,11 @@ pub const MAX_FILES: usize = 64;
 /// Images that are one file of sectors with no sheet: a sheet's data file, or a disc of its own.
 const BARE: &[&str] = &[".iso", ".img", ".bin"];
 
+/// Whether a file is named like a disc image or its sheet.
+pub fn is_image(path: &str) -> bool {
+    EXTENSIONS.contains(&extension(path).as_str())
+}
+
 fn extension(path: &str) -> String {
     let name = Path::new(path).file_name().and_then(|n| n.to_str()).unwrap_or_default().to_lowercase();
     name.rfind('.').map_or(String::new(), |i| name[i..].to_string())
@@ -29,7 +34,7 @@ fn extension(path: &str) -> String {
 /// Whether a scan of this kind of library is one for audio CDs.
 pub fn wanted(i: &Identify) -> bool {
     let name = Path::new(&i.path).file_name().and_then(|n| n.to_str()).unwrap_or_default();
-    matches!(i.kind.as_str(), "music" | "discs" | "") && !name.starts_with("._") && EXTENSIONS.contains(&extension(&i.path).as_str())
+    matches!(i.kind.as_str(), "music" | "discs" | "") && !name.starts_with("._") && is_image(&i.path)
 }
 
 /// Whether a file is an audio CD, judged by what it holds (LIB-022). `src` reads the library's
@@ -55,7 +60,7 @@ pub fn identify(i: &Identify, src: Arc<dyn RangeSource>) -> Identified {
     let Some(rel) = relative(&RangeFs::path_of(&i.path)) else {
         return Identified::default();
     };
-    let fs = Arc::new(RangeFs::new(src));
+    let fs = Arc::new(RangeFs::new(src.clone()));
     let path = RangeFs::path_of(&rel);
     let files = if BARE.contains(&extension(&rel).as_str()) {
         let fits = i.size.is_some_and(|n| n > 0 && n % SECTOR_BYTES == 0 && n <= MAX_SECTORS * SECTOR_BYTES);
@@ -84,7 +89,20 @@ pub fn identify(i: &Identify, src: Arc<dyn RangeSource>) -> Identified {
         Some((_, b)) if !b.trim().is_empty() => b.trim().to_string(),
         _ => stem.to_string(),
     };
-    Identified { claim: true, kind: Some(crate::routes::KIND.into()), title: Some(title), group: None, files }
+    let artwork = cover_beside(src.as_ref(), &rel, stem).map(|poster| Artwork { poster: Some(poster), ..Artwork::default() });
+    Identified { claim: true, kind: Some(crate::routes::KIND.into()), title: Some(title), group: None, files, artwork }
+}
+
+/// The name of the cover picture beside a disc, if there is one: named after the disc, else as covers
+/// usually are. Only a picture's first bytes are read.
+fn cover_beside(src: &dyn RangeSource, rel: &str, stem: &str) -> Option<String> {
+    [stem, "cover", "folder", "front"]
+        .iter()
+        .flat_map(|name| [".jpg", ".png"].map(|end| format!("{name}{end}")))
+        .find(|name| {
+            let path = Path::new(rel).with_file_name(name);
+            path.to_str().is_some_and(|p| src.read_range(p, 0, 12).is_ok_and(|r| crate::lookup::poster_type(&r.bytes).is_some()))
+        })
 }
 
 /// What a disc says about itself, for the library.

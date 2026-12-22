@@ -120,6 +120,19 @@ fn a_sheetless_image_of_only_cd_audio_is_an_audio_cd() {
     assert_eq!((got.title.as_deref(), got.kind.as_deref()), (Some("Album"), Some("cd")));
 }
 
+/// The cover beside a disc is its picture: one named after the disc first, and only a real picture.
+#[test]
+fn the_cover_beside_a_disc_is_its_picture() {
+    let poster = |files: &[(&str, Vec<u8>)]| scan("music", "a/Album.iso", files).0.artwork.and_then(|a| a.poster);
+    let jpg = vec![0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let disc = ("a/Album.iso", tone(0, 600));
+    assert_eq!(poster(std::slice::from_ref(&disc)), None);
+    assert_eq!(poster(&[disc.clone(), ("a/cover.jpg", jpg.clone())]).as_deref(), Some("cover.jpg"));
+    assert_eq!(poster(&[disc.clone(), ("a/cover.jpg", jpg.clone()), ("a/Album.jpg", jpg.clone())]).as_deref(), Some("Album.jpg"));
+    assert_eq!(poster(&[disc.clone(), ("a/cover.jpg", b"<html>not one</html>".to_vec())]), None);
+    assert_eq!(poster(&[disc, ("cover.jpg", jpg)]), None, "another folder's");
+}
+
 #[test]
 fn a_data_or_dvd_image_is_left_to_others() {
     for name in ["data.iso", "data.img", "data.bin"] {

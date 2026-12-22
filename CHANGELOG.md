@@ -7,7 +7,10 @@ What changed in WittyCD, newest first. What changed before it had a repository o
 
 ### What's new
 
-- On WittyDisc 3b0eb4c: the disc engine's errors are standard Rust errors (a kind, and the cause behind each), and ISO data tracks read Joliet and Rock Ridge names.
+- On WittyDisc 08e9427: the disc engine's errors are standard Rust errors (a kind, and the cause behind each), and ISO data tracks read Joliet and Rock Ridge names.
+- **A scan finds each disc's album by itself**, by its table of contents alone, unless an administrator turns "Find each disc's album online" off. A disc that could be several albums keeps its own names until somebody chooses, and names already found or chosen are never replaced. A server with no internet asks once, not for every disc.
+- **Discs open on the new server**, which keeps its own kind for an item a module claims.
+- **Discs have covers**, in the library and in the CD player: the picture beside the disc (named after it, or cover, folder or front), else the cover of the album it was found to be. A picture an administrator chose always stays.
 - **Written in Rust, for WittyMediaServer 0.10.** Module API 7. The engine (`witty-disc-image`, now in WittyDisc and shared with the other disc modules and the player) and the module are Rust, the CD player is a view, and one program is the module and the command-line tool.
 - **Looking up an album happens in the module**, through the server's egress proxy. The engine has no network code, and a test says so.
 - The disc plays on in the app's own player when you leave the CD player, at the same place on the disc, and that player's visualizer and Play On work with it.
@@ -25,12 +28,12 @@ What changed in WittyCD, newest first. What changed before it had a repository o
 
 ### Developer notes
 
-- **A clean install in CI** (`clean-install.yml`): the module is packed as a release packs it, and on Linux, macOS and Windows its program is checked to load only the system's own libraries and reads the whole of an audio CD image the job makes; on Linux it runs in a bare Debian container with no network and 64 MB of memory. The module ships no other library: its engine and FLAC are Rust. The check found that the Windows program needed the Visual C++ runtime (VCRUNTIME140.dll), which a Windows PC has only after installing it; the program now carries its C runtime inside it (`.cargo/config.toml`).
+- **A clean install in CI** (`clean-install.yml`): the module is packed as a release packs it, and on Linux, macOS and Windows its program is checked to load only the system's own libraries and reads the whole of an audio CD image the job makes; on Linux it runs in a bare Debian container with no network and 64 MB of memory. The module ships no other library: its engine and FLAC are Rust. The check found that the Windows program needed the Visual C++ runtime (VCRUNTIME140.dll), which a Windows PC has only after installing it; the program now carries its C runtime inside it, which `witty pack` sees to.
 
 - `wittycd info` and `check` take `--json` (was `-json`), have `--help`, and write serde_json's pretty JSON.
 - Release builds are optimised for speed (opt-level 3). Album lookups use TLS with aws-lc-rs and post-quantum key exchange.
 - Tests: `cargo test --workspace` and `npm test`; every parity row names its test (docs/port-notes/module.md). The design is in docs/DESIGN.md.
-- CI is the SDK's module-ci workflow.
+- On the final 0.10 SDK (WittyModule 86125d3): a person is known by a text id, and the settings page names each sound quality. CI, releases and withdrawing a version are the SDK's shared workflows, which follow its 0.10 line.
 
 ## 0.4.0
 

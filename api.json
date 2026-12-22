@@ -396,8 +396,8 @@
     "/cds/{id}/cover": {
       "get": {
         "operationId": "cdCover",
-        "summary": "A release's front cover, 250 pixels across, for choosing between matches.",
-        "x-witty-auth": "admin",
+        "summary": "A release's front cover: the one the disc's names came from, for whoever may see the disc, or any release's for an administrator choosing between matches.",
+        "x-witty-auth": "user",
         "parameters": [
           {
             "name": "id",
@@ -776,6 +776,10 @@
           },
           "releaseId": {
             "type": "string"
+          },
+          "hasCover": {
+            "type": "boolean",
+            "description": "The release in use has a front cover, which cdCover gives."
           },
           "attribution": {
             "type": "string"

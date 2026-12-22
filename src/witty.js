@@ -5,10 +5,6 @@
 // asks, and the host makes the call as the person looking at it.
 
 /**
- * A bookmark, highlight or ink stroke. `chapter` is a chapter in an EPUB and a page in a PDF or a comic.
- * @typedef {{ id: number, kind: 'bookmark' | 'highlight' | 'ink', chapter: number, pos: number, quote: string, prefix: string, suffix: string, color: string, note: string, data?: string, created: number }} Ann
- */
-/**
  * What a reader shows about its book.
  * @typedef {{ title: string, author?: string, year?: number | null }} BookMeta
  */
@@ -17,8 +13,7 @@
  * @typedef {{ item: string, format: string, reading?: 'ltr' | 'rtl' | 'webtoon', start: number, key: string, book: BookMeta }} ReaderParams
  */
 /** @typedef {{ chapter: number, snippet: string, quote: string, prefix: string }} SearchHit */
-/** @typedef {{ word?: string, phonetic?: string, meanings?: { partOfSpeech: string, definitions: { definition: string, example?: string }[] }[] }} Definition */
-/** @typedef {{ pages?: number, spine?: string[], toc?: { title: string, href: string }[], words?: number[] }} ReaderInfo */
+/** @typedef {{ pages?: number, spine?: string[], toc?: { title: string, href: string }[], words?: number[], language?: string }} ReaderInfo */
 
 /**
  * The design tokens of the look, which every host gives: colours as CSS colour strings, `radius` in
@@ -26,7 +21,7 @@
  * @typedef {{ surface: string, surfaceRaised: string, text: string, textMuted: string, accent: string, onAccent: string, border: string, field: string, danger: string, focus: string, radius: number, font: string }} ThemeTokens
  */
 /** @typedef {{ mode: 'light' | 'dark', tokens: ThemeTokens }} Theme */
-/** @typedef {{ id: number, name: string, profile?: string, admin: boolean }} Person */
+/** @typedef {{ id: string, name: string, profile?: string, admin: boolean }} Person */
 /** What a view or page is opened with: at most 4 KB written out. @typedef {Record<string, string | number | boolean>} ViewParams */
 /** What the player is asked to do while the view is the active player. @typedef {{ action: 'play' | 'pause' | 'seek' | 'stop' | 'next' | 'previous' | 'volume', value?: number }} Control */
 
@@ -73,6 +68,9 @@ function badParams(params) {
  * Connects to the host. It fails after `timeout` milliseconds, which is what happens when the page
  * isn't in a host's frame.
  */
+/** The keys a view hands back to the app when it doesn't use them. */
+const HANDED_BACK = new Set(['Escape', 'GoBack', 'BrowserBack', 'MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaStop', 'MediaTrackNext', 'MediaTrackPrevious', 'MediaRewind', 'MediaFastForward'])
+
 export async function connect({ timeout = 10000 } = {}) {
   const port = await new Promise((resolve, reject) => {
     const late = setTimeout(() => {
@@ -127,12 +125,21 @@ export async function connect({ timeout = 10000 } = {}) {
 
   const hello = await ask('hello')
   applyTokens(hello.theme?.tokens)
+  // A key the view didn't use goes back to the app: Escape and Back are the app's Back, and the
+  // media keys its player's. The view keeps a key by calling preventDefault on its keydown; this
+  // looks after every handler of the page has had it.
+  addEventListener('keydown', (e) => {
+    if (!HANDED_BACK.has(e.key) || e.repeat) return
+    setTimeout(() => e.defaultPrevented || ask('key', { key: e.key }).catch(() => {}), 0)
+  })
   return {
     /**
      * Who is looking (`person`: `{ id, name, profile?, admin }`), in which language and theme, and
-     * what opened the view. A view opened by an `extends.actions` entry that runs it is given
+     * what opened the view. `device` is what it runs on: "tv", "phone", "tablet", "desktop" or
+     * "web"; "tv" means the app runs as the 10-foot UI, which a remote's keys drive, so draw big
+     * targets and move focus with the arrow keys. A view opened by an `extends.actions` entry that runs it is given
      * `params.item` (for `on: "item"`) or `params.library` (`on: "library"`).
-     * @type {{ api: string, module: string, view: string, person: Person, platform?: string, theme: Theme, locale: string, params?: Record<string, unknown> }}
+     * @type {{ api: string, module: string, view: string, person: Person, device: 'tv' | 'phone' | 'tablet' | 'desktop' | 'web', platform?: string, theme: Theme, locale: string, params?: Record<string, unknown> }}
      */
     hello,
     /**
@@ -226,16 +233,36 @@ export async function connect({ timeout = 10000 } = {}) {
     /**
      * The address of an item's picture, to use as an image's `src`: `{ url }`. It works for at
      * most 10 minutes, for this person only, and only if they may see the item; ask again when
-     * it has run out. `kind` is "primary" (the default), "backdrop", "thumb" or "logo", and `width` at
+     * it has run out. `kind` is "poster" (the default), "backdrop", "logo" or "thumbnail", and `width` at
      * most 4096. `kind: 'motion'` is the item's motion clip (a live photo's video), to use as a
      * `<video>`'s `src` (`width` is ignored); an item with no clip is answered with an error
      * (code WM4008), so a view can leave its Live button out.
      * @param {string} item
-     * @param {{ kind?: 'primary' | 'backdrop' | 'thumb' | 'logo' | 'motion', width?: number }} [opts]
+     * @param {{ kind?: 'poster' | 'backdrop' | 'logo' | 'thumbnail' | 'motion', width?: number }} [opts]
      * @returns {Promise<{ url: string }>}
      */
     image: (item, { kind, width } = {}) =>
       ask('image', { item, ...(kind && { kind }), ...(width !== undefined && { width: Math.min(4096, Math.max(1, Math.round(width))) }) }),
+    /**
+     * The addresses of many items' pictures at once, for a grid: one call for a screenful of
+     * tiles, at most 200 items. Each entry is `{ item, url }`, or `{ item, error: { code, message } }`
+     * for an item that can't be shown; one item's error doesn't fail the rest. `kind` and `width`
+     * are as for `image`, without motion.
+     * @param {string[]} items
+     * @param {{ kind?: 'poster' | 'backdrop' | 'logo' | 'thumbnail', width?: number }} [opts]
+     * @returns {Promise<{ images: Array<{ item: string, url?: string, error?: { code: string, message: string } }> }>}
+     */
+    images: (items, { kind, width } = {}) =>
+      ask('images', { items: [...new Set(items)].slice(0, 200), ...(kind && { kind }), ...(width !== undefined && { width: Math.min(4096, Math.max(1, Math.round(width))) }) }),
+    /**
+     * Opens the host's own chooser for a picture, where the person searches, uploads or chooses
+     * none. Answers `{ ref }` for a logo of the host, `{ none: true }` when they chose none, or
+     * `null` when they cancelled. `kind` is only "logo" for now, and `query` (at most 100
+     * characters) is what the search starts with.
+     * @param {{ kind: 'logo', query?: string }} opts
+     * @returns {Promise<{ ref: string } | { none: true } | null>}
+     */
+    pickImage: ({ kind, query }) => ask('pickImage', { kind, ...(query !== undefined && { query }) }),
     /** Asks for a height, for a view inside another page. */
     resize: (height) => ask('resize', { height: Math.round(height) }),
     /**
@@ -263,6 +290,28 @@ export async function connect({ timeout = 10000 } = {}) {
       if (!(typeof data === 'string' || data instanceof ArrayBuffer || (typeof Blob !== 'undefined' && data instanceof Blob))) return refuse('data is text, an ArrayBuffer or a Blob')
       if (size > MAX_SAVE) return refuse('The file is more than 64 MB')
       return ask('save', { name, type, data }, data instanceof ArrayBuffer ? [data] : [])
+    },
+    /**
+     * Puts text on the person's clipboard, at most 1 MiB (more is refused). Never use
+     * `navigator.clipboard` in a view: the app does it where it can, and otherwise shows its own
+     * "Press Ctrl+C to copy" with the text selected, so every app behaves the same.
+     * @param {{ text: string }} what
+     * @returns {Promise<{ copied: boolean }>} `copied` is false when the person was left to copy it
+     */
+    copy: ({ text }) => {
+      if (typeof text !== 'string') return refuse('text is a string')
+      if (new TextEncoder().encode(text).length > 1024 * 1024) return refuse('The text is more than 1 MiB')
+      return ask('copy', { text })
+    },
+    /**
+     * Opens a link outside the app, in the system browser or mail app, under the host's link
+     * rules. Only `http:`, `https:` and `mailto:` addresses, at most 2 KiB (anything else is refused).
+     * @param {{ url: string }} what
+     * @returns {Promise<{ opened: boolean }>} `opened` is false when the host's link rules refuse the link
+     */
+    open: ({ url }) => {
+      if (typeof url !== 'string' || url.length > 2048 || !/^(https?:\/\/|mailto:)\S+$/.test(url)) return refuse('url is an http:, https: or mailto: address of at most 2 KiB')
+      return ask('open', { url })
     },
     /**
      * Opens a WebSocket to one of the module's own routes that says `x-witty-socket`, as the
@@ -297,7 +346,8 @@ export async function connect({ timeout = 10000 } = {}) {
      * `witty.params`: `{ item, format, reading?, start, key, book }`). They are about that book
      * only, and a view that isn't a reader, or a book its entry doesn't claim, is answered with an
      * error (code WM4015 or WM4019). Addresses are short-lived and for one page, chapter or file:
-     * ask again when one has run out.
+     * ask again when one has run out. Notes, bookmarks, reader settings and a dictionary are the
+     * module's own: its routes, called with `witty.call`.
      */
     reader: {
       /** What the book has: a comic's `pages`; an EPUB's `spine` (the paths `chapter` takes), `toc` and `words` per chapter. @returns {Promise<ReaderInfo>} */
@@ -328,25 +378,6 @@ export async function connect({ timeout = 10000 } = {}) {
        * @returns {Promise<{ hits: SearchHit[] }>}
        */
       search: (q) => ask('reader.search', { q }),
-      annotations: {
-        /** This person's annotations in this book. @returns {Promise<{ annotations: Ann[] }>} */
-        list: () => ask('reader.annotations.list'),
-        /**
-         * Adds one. The host makes its `id` and `created`. At most 10,000 per book and person, and
-         * `data` (ink) at most 256 KB; over that is WM4018.
-         * @param {Partial<Omit<Ann, 'id' | 'created'>> & { kind: Ann['kind'] }} annotation
-         * @returns {Promise<{ annotation: Ann }>}
-         */
-        add: (annotation) => ask('reader.annotations.add', { annotation }),
-        /**
-         * @param {number} id
-         * @param {Partial<Omit<Ann, 'id' | 'kind' | 'created'>>} patch
-         * @returns {Promise<{}>}
-         */
-        update: (id, patch) => ask('reader.annotations.update', { id, patch }),
-        /** @param {number} id @returns {Promise<{}>} */
-        remove: (id) => ask('reader.annotations.remove', { id }),
-      },
       /**
        * Saves where the person is: the chapter or page plus how far into it as a fraction (it is
        * `params.start` next time), and how many there are. The host keeps every call, so the view
@@ -356,26 +387,6 @@ export async function connect({ timeout = 10000 } = {}) {
        * @returns {Promise<{}>}
        */
       progress: (position, total) => ask('reader.progress', { position, total }),
-      /**
-       * A word's definitions. A host with no dictionary answers with an error (code WM4017): leave
-       * the define button out then.
-       * @param {string} word
-       * @returns {Promise<{ definitions: Definition[] }>}
-       */
-      define: (word) => ask('reader.define', { word }),
-      settings: {
-        /** The reader settings of this person, shared by every reader module. @returns {Promise<{ values: Record<string, unknown> }>} */
-        get: () => ask('reader.settings.get'),
-        /**
-         * Saves them: at most 16 KB written out. They replace what was saved.
-         * @param {Record<string, unknown>} values
-         * @returns {Promise<{}>}
-         */
-        save: (values) => {
-          if (new TextEncoder().encode(JSON.stringify(values) ?? '').length > 16 * 1024) return Promise.reject(new WittyError({ message: 'The settings are more than 16 KB' }))
-          return ask('reader.settings.save', { values })
-        },
-      },
       /**
        * A line for the host's log about the reader. `message` is at most 200 characters (longer is
        * cut) and fixed text, such as "a chapter could not be loaded": never anything from the book,

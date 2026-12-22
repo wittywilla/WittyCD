@@ -35,9 +35,9 @@ fn start(log: &Arc<Mutex<Vec<String>>>, id: &str) -> impl Future<Output = Result
 async fn one_session_covers_a_play_and_ends_when_nothing_is_read() {
     let plays = Arc::new(Plays::default());
     let log = Arc::new(Mutex::new(vec![]));
-    let a = plays.join("5", 2, || start(&log, "s1")).await.unwrap();
-    let b = plays.join("5", 2, || start(&log, "s2")).await.unwrap();
-    let robin = plays.join("5", 3, || start(&log, "s3")).await.unwrap();
+    let a = plays.join("5", "2", || start(&log, "s1")).await.unwrap();
+    let b = plays.join("5", "2", || start(&log, "s2")).await.unwrap();
+    let robin = plays.join("5", "3", || start(&log, "s3")).await.unwrap();
     assert_eq!(*log.lock().unwrap(), ["start s1", "start s3"], "one session for each person's play");
     drop((a, b, robin));
     assert_eq!(plays.sweep(Instant::now()), 2, "not idle long enough yet");
@@ -51,7 +51,7 @@ async fn one_session_covers_a_play_and_ends_when_nothing_is_read() {
 async fn a_stream_being_sent_keeps_its_play_going() {
     let plays = Arc::new(Plays::default());
     let log = Arc::new(Mutex::new(vec![]));
-    let a = plays.join("5", 2, || start(&log, "s1")).await.unwrap();
+    let a = plays.join("5", "2", || start(&log, "s1")).await.unwrap();
     assert_eq!(plays.sweep(Instant::now() + PLAY_IDLE * 10), 1, "a long stream is still playing");
     drop(a);
     // The host reading for a compressed stream keeps the person's play going too.
@@ -67,16 +67,16 @@ async fn a_stream_being_sent_keeps_its_play_going() {
 async fn a_play_the_server_ends_stops_its_streams_and_is_asked_again() {
     let plays = Arc::new(Plays::default());
     let log = Arc::new(Mutex::new(vec![]));
-    let a = plays.join("5", 3, || start(&log, "s1")).await.unwrap();
+    let a = plays.join("5", "3", || start(&log, "s1")).await.unwrap();
     let r = guard(Response::new(Body::from(vec![7u8; 4096])), a);
     plays.stopped("s1");
     assert!(plays.sessions().is_empty());
     let body = to_bytes(r.into_body(), 1 << 20).await.unwrap();
     assert!(body.is_empty(), "the stream stops when the server ends its play");
     // The next request asks the server again; the ended one isn't ended a second time.
-    let refused = plays.join("5", 3, || async { Err(witty::Problem::new(403, "WM4012", "Screen time is used up", "")) }).await;
+    let refused = plays.join("5", "3", || async { Err(witty::Problem::new(403, "WM4012", "Screen time is used up", "")) }).await;
     assert_eq!(refused.err().map(|p| p.code), Some("WM4012".to_string()));
-    let b = plays.join("5", 3, || start(&log, "s2")).await.unwrap();
+    let b = plays.join("5", "3", || start(&log, "s2")).await.unwrap();
     drop(b);
     plays.sweep(Instant::now() + PLAY_IDLE);
     assert_eq!(*log.lock().unwrap(), ["start s1", "start s2", "end s2"]);

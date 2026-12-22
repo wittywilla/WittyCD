@@ -63,7 +63,7 @@ test('every route the page calls is one api.json documents, for the right people
   const used = new Set()
   for (const m of page.matchAll(/\b(?:call|media)\(\s*'(\w+)'/g)) used.add(m[1])
   assert.deepEqual([...used].sort(), ['cdCompressed', 'cdCover', 'cdGraphics', 'cdMatches', 'cdStream', 'getCd', 'getMySettings', 'identifyCd', 'putMySettings'])
-  const admin = ['cdMatches', 'identifyCd', 'cdCover']
+  const admin = ['cdMatches', 'identifyCd']
   for (const name of used) assert.equal(documented.get(name)?.op['x-witty-auth'], admin.includes(name) ? 'admin' : 'user', name)
   const params = (id) => (documented.get(id).op.parameters ?? []).filter((p) => p.in === 'query').map((p) => p.name).sort()
   for (const q of ['tracks', 'loops', 'format', 'start']) assert.ok(params('cdStream').includes(q), `cdStream takes ${q}`)

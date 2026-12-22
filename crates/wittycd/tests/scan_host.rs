@@ -148,7 +148,7 @@ async fn a_sheet_and_its_image_are_one_disc_that_plays() {
     assert_eq!(r.status(), 200);
     assert!(h.plays().iter().any(|p| p.1 == robin.id), "a play of Robin's: {:?}", h.plays());
     drop(r);
-    h.spend_screen_time(robin.id, 3600.0);
+    h.spend_screen_time(&robin.id, 3600.0);
     let mut status = 200;
     for _ in 0..50 {
         // The server tells the module with session.stopped, which arrives on its own time.

@@ -41,12 +41,12 @@ proves it, are in [port-notes/module.md](port-notes/module.md).
   responses only (the raw CD+G answer exists but isn't documented), a named schema for every body.
 - **TLS with rustls's default provider, aws-lc-rs**, post-quantum key exchange first. Every lookup goes through the
   host's egress proxy (`HTTPS_PROXY`), which allows only the hosts in `witty.json`'s `network` permission.
-- **Release builds are optimised for speed** (opt-level 3, LTO). Size is reported, never a limit. On Windows the C
-  runtime is linked into the program (`.cargo/config.toml`), so a PC with nothing installed runs it.
+- **Release builds are optimised for speed** (opt-level 3, LTO). Size is reported, never a limit. On Windows `witty pack` links
+  the C runtime into the program, so a PC with nothing installed runs it.
 
 ## What it uses from the SDK
 
-The module is built on the SDK at `3c0665c`: `witty` in `Cargo.toml` and both workflows are pinned there, and Rust is 1.96 (`rust-toolchain.toml`, `rust-version`).
+The module is built on the SDK at `86125d3`: `witty` in `Cargo.toml` and the action in `clean-install.yml` are pinned there. The CI, release and withdraw workflows are the SDK's shared ones on `sdk/witty-0.10`, as `witty workflows` writes them. Rust is 1.96 (`rust-toolchain.toml`, `rust-version`).
 
 - **transcode `route`, `file` and `output`**:
   - The compressed (AAC) stream is `route {operationId: "cdStream"}` with profile `audio-hls`.

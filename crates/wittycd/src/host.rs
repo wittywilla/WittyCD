@@ -31,10 +31,16 @@ pub trait Server: Send + Sync {
     fn item(&self, id: &str) -> impl Future<Output = Result<Item, Problem>> + Send;
     /// Changes an item's names and the module's fields on it.
     fn update_item(&self, id: &str, patch: ItemPatch) -> impl Future<Output = Result<Item, Problem>> + Send;
+    /// Gives an item the module claimed its poster. The host refuses (409) when an administrator chose one by hand.
+    fn put_poster(&self, id: &str, content_type: &str, data: Vec<u8>) -> impl Future<Output = Result<(), Problem>> + Send;
+    /// Takes away the poster the module gave.
+    fn delete_poster(&self, id: &str) -> impl Future<Output = Result<(), Problem>> + Send;
     /// What the person has set for themselves, with the defaults filled in.
     fn my_settings(&self) -> impl Future<Output = Result<BTreeMap<String, Value>, Problem>> + Send;
     /// Sets the person's own settings.
     fn put_my_settings(&self, values: BTreeMap<String, Value>) -> impl Future<Output = Result<(), Problem>> + Send;
+    /// Whether the administrator lets the module look albums up by itself (the setting `findAlbums`).
+    fn finds_albums(&self) -> impl Future<Output = bool> + Send;
     /// Asks the host for a stream (the Host API's `transcode`), as JSON both ways.
     fn transcode(&self, request: Value) -> impl Future<Output = Result<Value, Problem>> + Send;
     /// Whether the module was granted a capability.
@@ -45,7 +51,7 @@ pub trait Server: Send + Sync {
     fn foreign(&self, item: &str) -> Option<Arc<dyn Foreign>>;
     /// Starts a play session of a disc for a person (`startSession`, music): its id, and how to
     /// end it. The server refuses one the person may not have now (screen time, the kind off).
-    fn start_play(&self, it: &Item, person: i64) -> impl Future<Output = Result<(String, crate::plays::End), Problem>> + Send;
+    fn start_play(&self, it: &Item, person: &str) -> impl Future<Output = Result<(String, crate::plays::End), Problem>> + Send;
 }
 
 /// The server, from inside a route.
@@ -72,6 +78,22 @@ impl Server for CxServer<'_> {
         self.0.host().put_my_settings(&PersonSettings { values }).await
     }
 
+    async fn put_poster(&self, id: &str, content_type: &str, data: Vec<u8>) -> Result<(), Problem> {
+        self.0.host_as_module().put_item_picture(id, "poster", content_type, data).await.map(|_| ())
+    }
+
+    async fn delete_poster(&self, id: &str) -> Result<(), Problem> {
+        self.0.host_as_module().delete_item_picture(id, "poster").await
+    }
+
+    async fn finds_albums(&self) -> bool {
+        match self.0.host_as_module().get_settings().await {
+            Ok(s) => s.values.get("findAlbums").and_then(Value::as_bool).unwrap_or(true),
+            // Nothing is sent to anyone unless the setting is known to allow it.
+            Err(_) => false,
+        }
+    }
+
     async fn transcode(&self, request: Value) -> Result<Value, Problem> {
         transcode(self.0.host(), request).await
     }
@@ -87,11 +109,12 @@ impl Server for CxServer<'_> {
         Arc::new(HostReader { host: self.0.host_as_module().clone(), item: item.into(), rt: tokio::runtime::Handle::current() })
     }
 
-    async fn start_play(&self, it: &Item, person: i64) -> Result<(String, crate::plays::End), Problem> {
+    async fn start_play(&self, it: &Item, person: &str) -> Result<(String, crate::plays::End), Problem> {
         use witty::host::{PlayStart, PlayStartKind};
         let host = self.0.host_as_module().clone();
         let title = if it.title.trim().is_empty() { "Audio CD".to_string() } else { it.title.clone() };
-        let s = host.start_session(&PlayStart { kind: PlayStartKind::Music, item: Some(it.id.clone()), title, person }).await?;
+        let s =
+            host.start_session(&PlayStart { kind: PlayStartKind::Music, item: Some(it.id.clone()), title, person: person.into() }).await?;
         let id = s.session.clone();
         let rt = tokio::runtime::Handle::current();
         let end: crate::plays::End = Box::new(move || {

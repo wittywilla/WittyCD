@@ -45,12 +45,12 @@ struct Play {
 
 /// The plays going on, by disc and person.
 #[derive(Default)]
-pub struct Plays(Mutex<HashMap<(String, i64), Play>>);
+pub struct Plays(Mutex<HashMap<(String, String), Play>>);
 
 /// One request's part in the plays it keeps going. Dropping it lets them go idle.
 pub struct Playing {
     plays: Arc<Plays>,
-    keys: Vec<(String, i64)>,
+    keys: Vec<(String, String)>,
     stopped: Vec<Arc<AtomicBool>>,
 }
 
@@ -74,12 +74,12 @@ impl Drop for Playing {
 }
 
 impl Plays {
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<(String, i64), Play>> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<(String, String), Play>> {
         self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Joins the person's play of the disc going on, if there is one the server hasn't ended.
-    fn touch(self: &Arc<Self>, key: &(String, i64)) -> Option<Playing> {
+    fn touch(self: &Arc<Self>, key: &(String, String)) -> Option<Playing> {
         let mut m = self.lock();
         let p = m.get_mut(key).filter(|p| !p.stopped.load(Ordering::Relaxed))?;
         p.active += 1;
@@ -88,12 +88,12 @@ impl Plays {
 
     /// A request of the person's for the disc: part of their play of it, or the start of one,
     /// which `start` asks the server for (and the server may refuse).
-    pub async fn join<F, Fut>(self: &Arc<Self>, item: &str, person: i64, start: F) -> Result<Playing, Problem>
+    pub async fn join<F, Fut>(self: &Arc<Self>, item: &str, person: &str, start: F) -> Result<Playing, Problem>
     where
         F: FnOnce() -> Fut,
         Fut: Future<Output = Result<(String, End), Problem>>,
     {
-        let key = (item.to_string(), person);
+        let key = (item.to_string(), person.to_string());
         if let Some(p) = self.touch(&key) {
             return Ok(p);
         }

@@ -437,6 +437,16 @@ impl Client {
     }
 }
 
+/// The content type of a picture a library takes (JPEG, PNG or WebP), by its first bytes.
+pub fn poster_type(b: &[u8]) -> Option<&'static str> {
+    match b {
+        [0xff, 0xd8, 0xff, ..] => Some("image/jpeg"),
+        [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1a, b'\n', ..] => Some("image/png"),
+        _ if b.len() >= 12 && &b[..4] == b"RIFF" && &b[8..12] == b"WEBP" => Some("image/webp"),
+        _ => None,
+    }
+}
+
 /// Whether bytes are a picture a browser shows: JPEG, PNG, GIF or WebP.
 pub fn is_picture(b: &[u8]) -> bool {
     b.starts_with(&[0xff, 0xd8, 0xff])

@@ -131,5 +131,5 @@ async fn describe(cx: &Cx, st: &Arc<State>, d: &Describe) -> Result<witty::modul
         .await
         .map_err(|_| Problem::new(500, "WM3004", "Something went wrong", "the disc's reader stopped"))?
         .map_err(|e| routes::open_error(&e))?;
-    Ok(scan::describe(&disc))
+    Ok(routes::do_describe(&s, st, &it, &disc).await)
 }

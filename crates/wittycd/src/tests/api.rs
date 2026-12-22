@@ -6,7 +6,9 @@
 use super::util::{DISC, Fake, REL, Stub, releases};
 use crate::{
     lookup::Client,
-    routes::{self, State, do_cover, do_get, do_identify, do_identify_command, do_matches, do_put_settings, do_settings, do_source},
+    routes::{
+        self, State, do_cover, do_describe, do_get, do_identify, do_identify_command, do_matches, do_put_settings, do_settings, do_source,
+    },
 };
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -31,7 +33,7 @@ fn state() -> (Arc<State>, Stub) {
             (200, "application/json", releases(&id))
         } else if t.starts_with(&format!("/ws/2/release/{REL}")) {
             (200, "application/json", serde_json::to_vec(&serde_json::from_slice::<Value>(&releases(&id)).unwrap()["releases"][0]).unwrap())
-        } else if t.starts_with(&format!("/cover/release/{REL}/front-250")) {
+        } else if t.starts_with(&format!("/cover/release/{REL}/front-")) {
             (200, "image/jpeg", vec![0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])
         } else if t.starts_with(&format!("/cover/release/{NOT_A_PICTURE}/front-250")) {
             (200, "image/jpeg", b"<html>a page, not a picture</html>".to_vec())
@@ -107,6 +109,35 @@ async fn identify_goes_back_to_the_discs_own_names() {
     assert_eq!(p.status, 502, "{p:?}");
 }
 
+/// A disc is known by its files: the host keeps its own kind ("movie") for an item the module claimed.
+#[tokio::test]
+async fn a_disc_is_known_by_its_files() {
+    let s = Fake::with_disc(1, true);
+    let it = routes::cd_item(&s, DISC).await.unwrap();
+    assert_eq!(it.kind, "movie");
+    for f in &mut s.items.lock().unwrap().get_mut(DISC).unwrap().files {
+        f.name = "Film.mkv".into();
+    }
+    assert_eq!(problem_of(routes::cd_item(&s, DISC).await).status, 404);
+}
+
+/// A film kept as a disc image is refused when it is opened: it isn't an audio CD.
+#[tokio::test]
+async fn a_films_disc_image_is_refused() {
+    let (st, _stub) = state();
+    // Sectors of 2048 bytes with a file system's descriptor at sector 16.
+    let mut film = vec![0u8; 400 * 2048];
+    film[16 * 2048] = 1;
+    film[16 * 2048 + 1..16 * 2048 + 6].copy_from_slice(b"CD001");
+    let size = film.len() as i64;
+    let mem = Arc::new(super::util::Mem { files: vec![("Film.iso".into(), film)], ..Default::default() });
+    let files = vec![witty::host::ItemFile { name: "Film.iso".into(), path: "Film.iso".into(), size, ..Default::default() }];
+    let it = witty::host::Item { id: DISC.into(), library: "1".into(), kind: "movie".into(), title: "Film".into(), files, ..Default::default() };
+    let s = Fake::with_item(1, true, (it, mem));
+    assert_eq!(problem_of(do_get(&s, &st, DISC).await).status, 422);
+    assert_eq!(problem_of(do_matches(&s, &st, DISC).await).status, 422);
+}
+
 /// The page command: the disc takes a release's names and the page refreshes; a release that isn't
 /// an id is the field's error (200, the form stays open); only an administrator, and only for a
 /// disc.
@@ -151,6 +182,119 @@ async fn cover_is_a_picture_for_a_release() {
         assert_eq!((p.status, p.detail.as_str()), (404, "no cover"), "{release}");
     }
     assert!(stub.count() > before, "those were asked for");
+}
+
+/// The disc of a stand-in server, opened.
+async fn opened(s: &Fake, st: &Arc<State>) -> (witty::host::Item, Arc<witty_disc_image::Disc>) {
+    let it = routes::cd_item(s, DISC).await.unwrap();
+    let d = routes::open(s, st, &it).await.unwrap();
+    (it, d)
+}
+
+/// SET-127: a scan finds the album a disc is by its table of contents, once, and leaves names that
+/// were found or chosen alone; nobody is asked when the administrator turned it off.
+#[tokio::test]
+async fn a_scan_finds_the_album_unless_that_is_off() {
+    let (st, stub) = state();
+    let off = Fake { no_lookup: true, ..Fake::with_disc(1, true) };
+    let (it, d) = opened(&off, &st).await;
+    let own = do_describe(&off, &st, &it, &d).await;
+    assert_eq!((own.title.as_deref(), &own.fields["wittycd.lookup"]), (Some("Test Pressing"), &json!("off")));
+    assert_eq!(stub.count(), 0, "nothing is sent to anyone");
+
+    let s = Fake::with_disc(1, true);
+    let found = do_describe(&s, &st, &it, &d).await;
+    assert_eq!((found.title.as_deref(), found.year), (Some("Album"), Some(1999)));
+    assert_eq!((&found.fields["wittycd.artist"], &found.fields["wittycd.releaseId"]), (&json!("Band"), &json!(REL)));
+    assert_eq!((&found.fields["wittycd.lookup"], &found.fields["wittycd.cover"]), (&json!("matched"), &json!(true)));
+
+    // Scanned again, it keeps what it has, whether that was found or an administrator's choice.
+    let asked = stub.count();
+    for source in ["musicbrainz", "sheet"] {
+        let mut named = it.clone();
+        named.fields.insert("wittycd.source".into(), json!(source));
+        let again = do_describe(&s, &st, &named, &d).await;
+        assert_eq!((again.title, again.year), (None, None), "{source}");
+        assert!(!again.fields.contains_key("wittycd.artist") && again.fields.contains_key("wittycd.discId"));
+    }
+    assert_eq!(stub.count(), asked);
+}
+
+/// Several albums a disc could be are left for an administrator; a service that can't be reached
+/// isn't asked again for every disc.
+#[tokio::test]
+async fn a_scan_leaves_a_choice_and_a_dead_service_alone() {
+    let (known, _stub) = state();
+    let s = Fake::with_disc(1, true);
+    let (it, d) = opened(&s, &known).await;
+    let with = |status: u16, body: Vec<u8>| {
+        let stub = Stub::start(move |_| (status, "application/json", body.clone()));
+        let lookup = Client { base: Some(stub.base.clone()), cover_base: Some(stub.base.clone()), unpaced: true, ..Client::default() };
+        (Arc::new(State { lookup, ..State::default() }), stub)
+    };
+    let mut two: Value = serde_json::from_slice(&releases(&d.toc().music_brainz_id())).unwrap();
+    let mut other = two["releases"][0].clone();
+    other["title"] = json!("Another Album");
+    two["releases"][1] = other;
+    let (st, _stub) = with(200, two.to_string().into_bytes());
+    let ask = do_describe(&s, &st, &it, &d).await;
+    assert_eq!((ask.title.as_deref(), &ask.fields["wittycd.lookup"]), (Some("Test Pressing"), &json!("ask")));
+    assert_eq!(ask.fields["wittycd.matches"], json!(2));
+
+    let (st, _stub) = with(404, vec![]);
+    assert_eq!(do_describe(&s, &st, &it, &d).await.fields["wittycd.lookup"], json!("unknown"));
+
+    let (st, stub) = with(503, vec![]);
+    assert_eq!(do_describe(&s, &st, &it, &d).await.fields["wittycd.lookup"], json!("failed"));
+    let asked = stub.count();
+    assert_eq!(do_describe(&s, &st, &it, &d).await.fields["wittycd.lookup"], json!("failed"));
+    assert_eq!(stub.count(), asked, "the next disc doesn't wait for it too");
+}
+
+/// The cover of the album a disc's names came from is for everyone who may see the disc, and is
+/// fetched once; other releases' covers are for an administrator choosing.
+#[tokio::test]
+async fn the_cover_in_use_is_everyones_and_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let (st, stub) = state();
+    let st = Arc::new(State { lookup: st.lookup.clone(), data: Some(dir.path().into()), ..State::default() });
+    let s = Fake::with_disc(3, false);
+    assert_eq!(problem_of(do_cover(&s, &st, DISC, REL).await).status, 403, "not the disc's release yet");
+    s.items.lock().unwrap().get_mut(DISC).unwrap().fields.insert("wittycd.releaseId".into(), json!(REL));
+    for _ in 0..2 {
+        assert_eq!(do_cover(&s, &st, DISC, REL).await.unwrap().headers()["content-type"], "image/jpeg");
+    }
+    assert_eq!(stub.count(), 1, "kept in the module's folder");
+    assert_eq!(problem_of(do_cover(&s, &st, DISC, NO_COVER).await).status, 403);
+}
+
+/// The library shows the cover of the album a disc was found to be, and takes it away with the album;
+/// a picture from the folder or an administrator is left alone.
+#[tokio::test]
+async fn the_library_shows_the_albums_cover() {
+    let (st, _stub) = state();
+    let s = Fake::with_disc(1, true);
+    let (it, d) = opened(&s, &st).await;
+    let found = do_describe(&s, &st, &it, &d).await;
+    assert_eq!(found.fields["wittycd.poster"], json!(true));
+    assert!(s.asked().contains(&format!("poster {DISC} image/jpeg 7")), "{:?}", s.asked());
+    s.items.lock().unwrap().get_mut(DISC).unwrap().fields.extend(found.fields);
+    do_identify(&s, &st, DISC, json!({"releaseId": ""}).to_string().as_bytes()).await.unwrap();
+    assert!(s.asked().contains(&format!("no poster {DISC}")));
+    assert_eq!(s.items.lock().unwrap()[DISC].fields["wittycd.poster"], json!(false));
+
+    // The folder's own picture: the module's isn't even offered.
+    let s = Fake::with_disc(1, true);
+    let pictures = witty::host::ItemPictures { poster: Some("9".into()), ..Default::default() };
+    s.items.lock().unwrap().get_mut(DISC).unwrap().pictures = Some(pictures);
+    do_identify(&s, &st, DISC, json!({"releaseId": REL}).to_string().as_bytes()).await.unwrap();
+    assert!(!s.asked().iter().any(|a| a.starts_with("poster") || a.starts_with("no poster")));
+
+    // An administrator's, which the server guards: the album is still used.
+    let s = Fake { own_poster: true, ..Fake::with_disc(1, true) };
+    let v = do_identify(&s, &st, DISC, json!({"releaseId": REL}).to_string().as_bytes()).await.unwrap();
+    assert_eq!(v.title, "Album");
+    assert_eq!(s.items.lock().unwrap()[DISC].fields["wittycd.poster"], json!(false));
 }
 
 /// GET /cds/{id}/graphics (RT1-043): a karaoke disc's CD+G packets, 96 bytes a sector, the six

@@ -20,14 +20,14 @@ tokio-stream = { version = "0.1", default-features = false }
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "json"] }
 # TLS with rustls's own default provider, aws-lc-rs, which has post-quantum key exchange.
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
-witty = { git = "https://github.com/wittywilla/WittyModule", rev = "3c0665c" }
-witty-disc-image = { git = "https://github.com/wittywilla/WittyDisc", rev = "3b0eb4c", features = ["audio"] }
+witty = { git = "https://github.com/wittywilla/WittyModule", rev = "86125d3c35e99d0511fd0cd207973772d66d908d" }
+witty-disc-image = { git = "https://github.com/wittywilla/WittyDisc", rev = "08e94274ed68dde5bb89d60a630dfd6f28163958", features = ["audio"] }
 
 [dev-dependencies]
 tempfile = "3"
 # The SDK's host, to run the module as a server does in tests.
-witty-host = { git = "https://github.com/wittywilla/WittyModule", rev = "3c0665c" }
-witty-manifest = { git = "https://github.com/wittywilla/WittyModule", rev = "3c0665c" }
+witty-host = { git = "https://github.com/wittywilla/WittyModule", rev = "86125d3c35e99d0511fd0cd207973772d66d908d" }
+witty-manifest = { git = "https://github.com/wittywilla/WittyModule", rev = "86125d3c35e99d0511fd0cd207973772d66d908d" }
 tower = { version = "0.5", features = ["util"] }
 
 [lints]

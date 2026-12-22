@@ -1,8 +1,0 @@
-# The Windows program carries its C runtime inside it, so a Windows PC with nothing installed runs
-# it: without this it needs VCRUNTIME140.dll, which only the Visual C++ Redistributable puts there
-# (clean-install.yml checks).
-[target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
-
-[target.aarch64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]

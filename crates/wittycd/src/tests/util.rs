@@ -101,10 +101,10 @@ pub fn disc_item_with(id: &str, silent: bool, more: Vec<(String, Vec<u8>)>) -> (
             name: n.rsplit('/').next().unwrap_or(n).to_string(),
             path: n.clone(),
             size: b.len() as i64,
-            mime: None,
+            ..ItemFile::default()
         })
         .collect();
-    (Item { id: id.into(), library: "1".into(), kind: "cd".into(), title: "Test Pressing".into(), files, ..Item::default() }, mem)
+    (Item { id: id.into(), library: "1".into(), kind: "movie".into(), title: "Test Pressing".into(), files, ..Item::default() }, mem)
 }
 
 /// The server, as one person.
@@ -128,6 +128,10 @@ pub struct Fake {
     pub plays: Arc<Mutex<Vec<String>>>,
     /// The server refuses to start a play, as when the person's screen time is used up.
     pub no_play: bool,
+    /// The administrator has turned looking albums up off.
+    pub no_lookup: bool,
+    /// An administrator chose the disc's poster by hand.
+    pub own_poster: bool,
     /// This person's settings for the module, as saved.
     pub settings: Mutex<BTreeMap<String, Value>>,
 }
@@ -141,7 +145,7 @@ impl Fake {
     /// A server with this disc, as this person.
     pub fn with_item(id: i64, admin: bool, (item, mem): (Item, Arc<Mem>)) -> Self {
         Self {
-            person: Some(Person { id, name: format!("user {id}"), admin, ..Person::default() }),
+            person: Some(Person { id: id.to_string(), name: format!("user {id}"), admin, ..Person::default() }),
             items: Mutex::new(BTreeMap::from([(DISC.to_string(), item)])),
             mem: Some(mem),
             ..Self::default()
@@ -191,6 +195,26 @@ impl Server for Fake {
         Ok(())
     }
 
+    async fn put_poster(&self, id: &str, content_type: &str, data: Vec<u8>) -> Result<(), Problem> {
+        self.asked.lock().unwrap().push(format!("poster {id} {content_type} {}", data.len()));
+        if self.own_poster {
+            return Err(Problem::new(409, "WM4025", "An administrator's picture stays", "set by hand"));
+        }
+        let mut items = self.items.lock().unwrap();
+        items.get_mut(id).unwrap().pictures.get_or_insert_with(Default::default).poster = Some("p1".into());
+        Ok(())
+    }
+
+    async fn delete_poster(&self, id: &str) -> Result<(), Problem> {
+        self.asked.lock().unwrap().push(format!("no poster {id}"));
+        self.items.lock().unwrap().get_mut(id).unwrap().pictures = None;
+        Ok(())
+    }
+
+    async fn finds_albums(&self) -> bool {
+        !self.no_lookup
+    }
+
     async fn transcode(&self, request: Value) -> Result<Value, Problem> {
         self.transcodes.lock().unwrap().push(request);
         Ok(serde_json::json!({"url": "/hls/x/index.m3u8", "session": "s1"}))
@@ -204,7 +228,7 @@ impl Server for Fake {
         self.mem.clone().expect("this fake has files")
     }
 
-    async fn start_play(&self, it: &Item, person: i64) -> Result<(String, crate::plays::End), Problem> {
+    async fn start_play(&self, it: &Item, person: &str) -> Result<(String, crate::plays::End), Problem> {
         if self.no_play {
             return Err(Problem::new(403, "WM4012", "Screen time is used up", "no screen time left today"));
         }

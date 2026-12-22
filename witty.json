@@ -22,7 +22,7 @@
     },
     {
       "capability": "library.write",
-      "why": "Gives a disc the names of the album an administrator chose for it, or its own names back."
+      "why": "Gives a disc the names and cover of the album it was found to be or an administrator chose, or its own names back."
     },
     {
       "capability": "media.read",

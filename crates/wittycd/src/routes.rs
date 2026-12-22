@@ -19,15 +19,21 @@ use axum::{
 use base64::prelude::{BASE64_STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, io, path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    collections::BTreeMap,
+    io,
+    path::PathBuf,
+    sync::{Arc, Mutex, PoisonError},
+    time::{Duration, Instant},
+};
 use tokio::sync::{Semaphore, mpsc};
 use witty::{
     Cx, Problem,
     host::{Item, ItemPatch},
-    module::{CommandAnswer, CommandRequest, SourceAnswer, SourceRequest},
+    module::{CommandAnswer, CommandRequest, Described, SourceAnswer, SourceRequest},
     web::{Json, Router},
 };
-use witty_disc_image::{Disc, ErrorKind, SAMPLE_BYTES, SAMPLE_RATE, Severity, Stream};
+use witty_disc_image::{Disc, ErrorKind, SAMPLE_BYTES, SAMPLE_RATE, Severity, Stream, Toc};
 
 /// The module's id, which namespaces its fields on items.
 pub const MODULE: &str = "wittycd";
@@ -43,6 +49,11 @@ pub const IDENTIFY_OP: &str = "wittycd:identify";
 pub const CHECK: &str = "discs";
 /// How long finding an album may take, as before.
 pub const LOOKUP_TIME: Duration = Duration::from_secs(45);
+/// How long a scan waits for one disc's lookup.
+pub const SCAN_LOOKUP_TIME: Duration = Duration::from_secs(15);
+/// How long a scan goes on without asking after a lookup failed, so a server with no internet
+/// doesn't wait for every disc.
+pub const LOOKUP_PAUSE: Duration = Duration::from_secs(600);
 /// The largest identify body.
 pub const MAX_IDENTIFY_BODY: usize = 4 << 10;
 /// The most sectors of CD+G one call reads: ten minutes.
@@ -56,6 +67,8 @@ pub struct State {
     pub discs: Discs,
     /// Asks MusicBrainz.
     pub lookup: lookup::Client,
+    /// When a scan's lookup last failed.
+    pub lookup_failed: Mutex<Option<Instant>>,
     /// Lossless streams at once.
     pub slots: Arc<Semaphore>,
     /// The module's data folder, when it has one.
@@ -69,6 +82,7 @@ impl Default for State {
         Self {
             discs: Discs::default(),
             lookup: lookup::Client::default(),
+            lookup_failed: Mutex::default(),
             slots: Arc::new(Semaphore::new(STREAM_SLOTS)),
             data: witty::data(),
             plays: Arc::default(),
@@ -102,7 +116,9 @@ pub async fn cd_item<S: Server>(s: &S, id: &str) -> Result<Item, Problem> {
         return Err(problem(404, "no such disc"));
     }
     let it = s.item(id).await?;
-    if it.kind != KIND {
+    // The host keeps a kind of its own for a claimed item ("movie"), so the files tell; opening the
+    // disc then judges it by what it holds.
+    if !it.files.iter().any(|f| crate::scan::is_image(&f.name)) {
         return Err(problem(404, "no such disc"));
     }
     Ok(it)
@@ -225,6 +241,8 @@ pub struct CdView {
     /// The MusicBrainz release in use.
     #[serde(skip_serializing_if = "String::is_empty", default)]
     pub release_id: String,
+    /// The release in use has a front cover, which `cdCover` gives.
+    pub has_cover: bool,
     /// The credit to show with names from MusicBrainz.
     #[serde(skip_serializing_if = "String::is_empty", default)]
     pub attribution: String,
@@ -285,6 +303,7 @@ pub fn view_of(it: &Item, d: &Arc<Disc>, aac: bool, settings: &BTreeMap<String, 
         attribution: if source == "musicbrainz" { ATTRIBUTION.into() } else { String::new() },
         source,
         release_id: text(it, "releaseId"),
+        has_cover: field(it, "cover").and_then(Value::as_bool).unwrap_or(false),
         insert_effect: settings.get("insertEffect").and_then(Value::as_bool).unwrap_or(true),
         insert_sound: settings.get("insertSound").and_then(Value::as_bool).unwrap_or(true),
     };
@@ -572,7 +591,7 @@ pub async fn do_stream<S: Server>(s: &S, st: &Arc<State>, id: &str, q: &StreamQu
 /// first. The host reading for a compressed stream keeps every play of the disc going.
 async fn playing<S: Server>(s: &S, st: &Arc<State>, it: &Item) -> Result<crate::plays::Playing, Problem> {
     match s.person() {
-        Some(person) => st.plays.join(&it.id, person.id, || s.start_play(it, person.id)).await,
+        Some(person) => st.plays.join(&it.id, &person.id, || s.start_play(it, &person.id)).await,
         None => Ok(st.plays.host_read(&it.id)),
     }
 }
@@ -703,6 +722,7 @@ pub fn own_names(it: &Item, d: &Disc) -> ItemPatch {
         ("disc", json!(0)),
         ("source", json!(source)),
         ("tracks", json!(tracks)),
+        ("cover", json!(false)),
     ] {
         f.insert(format!("{MODULE}.{k}"), v);
     }
@@ -720,6 +740,7 @@ pub fn release_names(m: &Match) -> ItemPatch {
         ("disc", json!(m.disc)),
         ("source", json!("musicbrainz")),
         ("tracks", json!(m.tracks)),
+        ("cover", json!(m.has_cover)),
     ] {
         f.insert(format!("{MODULE}.{k}"), v);
     }
@@ -779,11 +800,89 @@ pub async fn do_identify_command<S: Server>(s: &S, st: &Arc<State>, q: &CommandR
     Ok(BTreeMap::from([("refresh".to_string(), Value::Bool(true))]))
 }
 
+/// What a scan learns about a disc: what it says about itself and, unless the administrator turned
+/// that off (`findAlbums`), the album it is, found by its table of contents alone. One album is used
+/// straight away. Several are left for an administrator to choose between (`lookup` "ask"), with
+/// the disc's own names until then. Names that were found or chosen before are left as they are.
+pub async fn do_describe<S: Server>(s: &S, st: &Arc<State>, it: &Item, d: &Disc) -> Described {
+    let mut out = crate::scan::describe(d);
+    if !text(it, "source").is_empty() {
+        out.title = None;
+        out.year = None;
+        out.fields.remove(&format!("{MODULE}.artist"));
+        return out;
+    }
+    let (state, matches) = if s.finds_albums().await {
+        match scan_lookup(st, d.toc()).await {
+            None => ("failed", 0),
+            Some(ms) if ms.is_empty() => ("unknown", 0),
+            Some(ms) if lookup::same_album(&ms) => {
+                let best = ms.iter().find(|m| m.has_cover).unwrap_or(&ms[0]);
+                let names = release_names(best);
+                out.title = names.title;
+                out.year = names.year.or(out.year);
+                out.fields.extend(names.fields);
+                let shown = set_poster(s, st, it, &best.release_id).await;
+                out.fields.insert(format!("{MODULE}.poster"), json!(shown));
+                return out;
+            }
+            Some(ms) => ("ask", ms.len()),
+        }
+    } else {
+        ("off", 0)
+    };
+    out.fields.insert(format!("{MODULE}.lookup"), json!(state));
+    out.fields.insert(format!("{MODULE}.matches"), json!(matches));
+    out
+}
+
+/// Gives the disc a release's front cover as its poster in the library, or takes away the one it was
+/// given before when the release has none (or is ""). A picture that came from the disc's folder or an
+/// administrator stays. Says whether the poster is the module's own (the field `wittycd.poster`).
+async fn set_poster<S: Server>(s: &S, st: &Arc<State>, it: &Item, release: &str) -> bool {
+    let ours = field(it, "poster").and_then(Value::as_bool).unwrap_or(false);
+    if !ours && it.pictures.as_ref().is_some_and(|p| p.poster.is_some()) {
+        return false;
+    }
+    let cover = if lookup::valid_id(release) {
+        let (c, rel, kept) = (st.lookup.clone(), release.to_string(), cover_file(st, release));
+        let got = tokio::time::timeout(SCAN_LOOKUP_TIME, blocking(move || kept_cover(&c, &rel, kept.as_deref()))).await;
+        got.ok().and_then(Result::ok).unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    match lookup::poster_type(&cover) {
+        Some(kind) => match s.put_poster(&it.id, kind, cover).await {
+            Ok(()) => true,
+            Err(p) => ours && p.status != 409,
+        },
+        None => ours && s.delete_poster(&it.id).await.is_err_and(|p| p.status != 409),
+    }
+}
+
+/// Where the cover of a release in use is kept.
+fn cover_file(st: &State, release: &str) -> Option<PathBuf> {
+    st.data.as_ref().map(|d| d.join("covers").join(format!("{release}.img")))
+}
+
+/// The albums a disc could be, or `None` when they can't be asked for now.
+async fn scan_lookup(st: &Arc<State>, toc: Toc) -> Option<Vec<Match>> {
+    let failed = || st.lookup_failed.lock().unwrap_or_else(PoisonError::into_inner);
+    if failed().is_some_and(|at| at.elapsed() < LOOKUP_PAUSE) {
+        return None;
+    }
+    let c = st.lookup.clone();
+    let found = tokio::time::timeout(SCAN_LOOKUP_TIME, blocking(move || c.find(&toc, SCAN_LOOKUP_TIME))).await;
+    let found = found.ok().and_then(Result::ok).and_then(Result::ok);
+    *failed() = found.is_none().then(Instant::now);
+    found
+}
+
 /// The disc takes a release's names, or its own with "".
 async fn use_names<S: Server>(s: &S, st: &Arc<State>, id: &str, release: &str) -> Result<(Item, Arc<Disc>), Problem> {
     let it = cd_item(s, id).await?;
     let d = open(s, st, &it).await?;
-    let patch = if release.is_empty() {
+    let mut patch = if release.is_empty() {
         own_names(&it, &d)
     } else {
         let (c, toc, rel) = (st.lookup.clone(), d.toc(), release.to_string());
@@ -793,19 +892,27 @@ async fn use_names<S: Server>(s: &S, st: &Arc<State>, id: &str, release: &str) -
             .map_err(|e| problem(502, e.to_string()))?;
         release_names(&m)
     };
+    let shown = set_poster(s, st, &it, release).await;
+    patch.fields.insert(format!("{MODULE}.poster"), json!(shown));
     Ok((s.update_item(&it.id, patch).await?, d))
 }
 
-/// GET /cds/{id}/cover?release=: a release's cover, small, for choosing between matches, so the
-/// app needn't ask another site for it.
+/// GET /cds/{id}/cover?release=: a release's cover, so the app needn't ask another site for it:
+/// the one the disc's names came from for whoever may see the disc, kept once fetched, and small
+/// ones for an administrator choosing between matches.
 pub async fn do_cover<S: Server>(s: &S, st: &Arc<State>, id: &str, release: &str) -> Result<Response, Problem> {
-    admin(s)?;
     if !lookup::valid_id(release) {
         return Err(problem(404, "no cover"));
     }
-    cd_item(s, id).await?;
+    let it = cd_item(s, id).await?;
     let (c, rel) = (st.lookup.clone(), release.to_string());
-    let b = blocking(move || c.cover(&rel, 250)).await?.map_err(|_| problem(404, "no cover"))?;
+    let b = if text(&it, "releaseId") == release {
+        let kept = cover_file(st, release);
+        blocking(move || kept_cover(&c, &rel, kept.as_deref())).await?
+    } else {
+        admin(s)?;
+        blocking(move || c.cover(&rel, 250)).await?.map_err(|_| problem(404, "no cover"))?
+    };
     if !lookup::is_picture(&b) {
         return Err(problem(404, "no cover"));
     }
@@ -815,6 +922,22 @@ pub async fn do_cover<S: Server>(s: &S, st: &Arc<State>, id: &str, release: &str
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff".into()),
     ];
     Ok(with((StatusCode::OK, b).into_response(), &h))
+}
+
+/// The cover of a release in use, 500 pixels across: the kept file, else fetched and kept. Empty when
+/// there is none.
+fn kept_cover(c: &lookup::Client, release: &str, kept: Option<&std::path::Path>) -> Vec<u8> {
+    if let Some(b) = kept.and_then(|p| std::fs::read(p).ok()).filter(|b| lookup::is_picture(b)) {
+        return b;
+    }
+    let b = c.cover(release, 500).unwrap_or_default();
+    if let Some(p) = kept.filter(|_| lookup::is_picture(&b)) {
+        // Written beside and moved, so a cover is never half there. One that can't be kept is fetched again.
+        let new = p.with_extension("new");
+        let made = p.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&new, &b));
+        let _ = made.and_then(|()| std::fs::rename(&new, p));
+    }
+    b
 }
 
 /// The SDUI source `wittycd.matches`: the matches for a disc (item), each choosing its names with

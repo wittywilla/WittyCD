@@ -23,7 +23,7 @@ export type CdDisc = {
   format: string; discId: string; cddbId?: string; toc: string; sizeBytes: number; sessions: number
   samples: number; durationSec: number; positionSec: number; tracks: CdTrack[]; hiddenTrack: boolean; hasGraphics: boolean
   problem?: string; warnings: CdWarning[]; formats: string[]; suggested: string
-  lookup?: string; matches?: number; source?: string; releaseId?: string; attribution?: string
+  lookup?: string; matches?: number; source?: string; releaseId?: string; hasCover?: boolean; attribution?: string
   insertEffect: boolean; insertSound: boolean
 }
 export type CdRepeat = 'off' | 'all' | 'one'

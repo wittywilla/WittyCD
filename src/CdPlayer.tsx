@@ -143,7 +143,9 @@ export function CdPlayer({ host }: { host: Host }) {
       if (!live) return
       setDisc(d)
       setSettings(s)
-      host.poster(d.id).then((u) => { if (live) setArt(u) }, () => {})
+      // The library's own picture, else the cover of the album the disc was found to be.
+      const found = () => (d.hasCover && d.releaseId ? host.cover(d.id, d.releaseId) : Promise.reject(new Error('no cover')))
+      host.poster(d.id).catch(found).then((u) => { if (live) setArt(u) }, () => {})
       if (d.problem) setPhase('confirm')
       else if (d.insertEffect && s.insertEffect && !prefersReduced()) setPhase('inserting')
       else begin(d, s)

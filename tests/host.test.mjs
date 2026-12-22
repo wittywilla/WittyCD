@@ -8,7 +8,7 @@ import { hostOf } from '../src/host.ts'
 function bridge(extra = {}) {
   const calls = []
   const b = {
-    hello: { person: { name: 'Alex', admin: true }, platform: 'web' },
+    hello: { person: { name: 'Alex', admin: true }, device: 'web' },
     params: { item: '7', play: '1', track: '3' },
     calls,
     call: async (op, args) => {
@@ -35,7 +35,7 @@ test('what opened the view, and who is looking', () => {
   assert.deepEqual(h.params, { item: '7', play: true, track: 3 })
   assert.equal(h.admin, true)
   assert.equal(h.tv, false)
-  assert.equal(hostOf(bridge({ hello: { person: { admin: false }, platform: 'tvos' }, params: {} })).tv, true)
+  assert.equal(hostOf(bridge({ hello: { person: { admin: false }, device: 'tv' }, params: {} })).tv, true)
   assert.deepEqual(hostOf(bridge({ params: {} })).params, { item: '', play: false, track: undefined })
 })
 
