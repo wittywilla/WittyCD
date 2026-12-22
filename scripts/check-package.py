@@ -25,7 +25,7 @@ REFUSED = re.compile(r"dvdcss|aacs|bdplus|keydb|libmmbd", re.I)
 
 # A module's own Linux program (bin/) is static and loads nothing. Helpers and bundled programs are
 # dynamic, and load glibc's own parts, which every glibc system has.
-GLIBC = re.compile(r"(lib(c|m|dl|pthread|rt)\.so\.\d+|libgcc_s\.so\.1|ld-linux[\w-]*\.so\.\d+)")
+GLIBC = re.compile(r"(lib(c|m|mvec|dl|pthread|rt)\.so\.\d+|libgcc_s\.so\.1|ld-linux[\w-]*\.so\.\d+)")
 
 WINDOWS = {
     f"{n}.dll"
