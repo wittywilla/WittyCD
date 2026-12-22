@@ -9,15 +9,15 @@
 //! [`Client`] in the program shares one gate, so that holds however many there are. Their data is
 //! CC0; cover pictures belong to their owners. Show [`ATTRIBUTION`] wherever their data is used.
 //!
-//! It also asks the public databases of other people's copies, when an administrator has turned
-//! that on or `wittycd check --compare` is used: again with the table of contents alone.
+//! It also asks the public databases of other people's copies, again with the table of contents
+//! alone. A program asks them only when its user has turned that on: nothing here asks by itself.
 //!
-//! This is the module's only network code (the engine crate has none). Requests go out through the
-//! host's egress proxy, which the host gives as `HTTPS_PROXY` / `HTTP_PROXY`.
+//! The crate knows no server and no player. Whoever uses it says what the program is called, which
+//! proxy its requests go through and which hosts it may reach, in [`Client::new`]. An address that
+//! isn't on that list is never asked, and neither is one that an answer redirects to.
 
 use serde::{Deserialize, Serialize};
 use std::{
-    io::Read,
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -29,28 +29,28 @@ use witty_disc_image::{
 /// What to show wherever their data is used.
 pub const ATTRIBUTION: &str = "Album data from MusicBrainz (CC0). Covers from the Cover Art Archive.";
 
-/// The client name the services are sent: the program, its version and where to find it. Never
-/// the person's email.
-pub fn user_agent() -> String {
-    format!("WittyCD/{} ( https://github.com/wittywilla/WittyCD )", env!("CARGO_PKG_VERSION"))
-}
-
-/// The hosts a lookup reaches, as `witty.json`'s `network` permission lists them. A cover's
-/// address on coverartarchive.org redirects to the Internet Archive, which holds the pictures.
+/// The hosts everything here reaches, for [`Client::new`]. A cover's address on coverartarchive.org
+/// redirects to the Internet Archive, which holds the pictures.
 pub const HOSTS: &[&str] = &["musicbrainz.org", "coverartarchive.org", "archive.org", "*.archive.org", ACCURATE_RIP_HOST, CTDB_HOST];
 
-/// Whether an address is on one of [`HOSTS`]: `https`, and the name as listed, or under a listed
-/// `*.` name. Nothing else is asked, whatever an identifier or a redirect says.
-pub fn host_allowed(url: &str) -> bool {
+/// Whether an address is on one of `hosts`: `https`, and the name as listed, or under a listed
+/// `*.` name. A login or a port in the address is refused.
+pub fn host_allowed(url: &str, hosts: &[&str]) -> bool {
     let Some(rest) = url.strip_prefix("https://") else { return false };
-    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    if host.contains('@') || host.contains(':') {
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default().to_ascii_lowercase();
+    if host.contains(['@', ':', '\\', ' ']) {
         return false;
     }
-    HOSTS.iter().any(|h| match h.strip_prefix("*.") {
-        Some(base) => host.len() > base.len() + 1 && host.ends_with(base) && host.as_bytes()[host.len() - base.len() - 1] == b'.',
+    hosts.iter().any(|h| match h.strip_prefix("*.") {
+        Some(base) => host.strip_suffix(base).is_some_and(|sub| sub.len() > 1 && sub.ends_with('.')),
         None => host == *h,
     })
+}
+
+/// The start of an address, up to its path.
+fn origin(url: &str) -> &str {
+    let from = url.find("://").map_or(0, |i| i + 3);
+    url[from..].find(['/', '?', '#']).map_or(url, |i| &url[..from + i])
 }
 
 /// Why a lookup failed.
@@ -169,6 +169,53 @@ pub fn same_album(ms: &[Match]) -> bool {
     })
 }
 
+/// What a lookup sends of a disc: its MusicBrainz disc ID and its table of contents. Only a disc's
+/// numbers fit in one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Query {
+    id: String,
+    toc: String,
+    tracks: usize,
+}
+
+impl Query {
+    /// From the disc ID, the table of contents as MusicBrainz takes it (`1+12+198592+150+...`) and
+    /// how many tracks the disc has, for a program that reads the disc somewhere else.
+    pub fn new(disc_id: &str, toc: &str, tracks: usize) -> Result<Self, Error> {
+        let id = (1..=64).contains(&disc_id.len()) && disc_id.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'));
+        let numbers = (1..=1024).contains(&toc.len()) && toc.bytes().all(|c| c.is_ascii_digit() || c == b'+');
+        if id && numbers { Ok(Self { id: disc_id.into(), toc: toc.into(), tracks }) } else { Err(not_a_toc()) }
+    }
+
+    /// Of a disc that is open here.
+    pub fn of(toc: &Toc) -> Result<Self, Error> {
+        Self::new(&toc.music_brainz_id(), &toc.lookup_string(), toc.offsets.len())
+    }
+}
+
+fn not_a_toc() -> Error {
+    Error::Other("that isn't a disc's table of contents".into())
+}
+
+/// Whether this is the path AccurateRip keeps a disc at, and so holds nothing but the disc's numbers.
+fn is_accurate_rip_path(path: &str) -> bool {
+    let Some((folders, name)) =
+        path.strip_prefix("/accuraterip/").and_then(|p| p.strip_suffix(".bin")).and_then(|p| p.split_once("/dBAR-"))
+    else {
+        return false;
+    };
+    let shaped = |s: &str, by: char, lens: &[usize]| {
+        s.split(by).map(str::len).eq(lens.iter().copied()) && s.split(by).all(|p| p.bytes().all(|c| c.is_ascii_hexdigit()))
+    };
+    shaped(folders, '/', &[1, 1, 1]) && shaped(name, '-', &[3, 8, 8, 8])
+}
+
+/// Whether this is the path the CUETools database answers for a disc at, with nothing more in it.
+fn is_ctdb_path(path: &str) -> bool {
+    path.strip_prefix("/lookup2.php?version=3&ctdb=1&fuzzy=0&metadata=none&toc=")
+        .is_some_and(|t| (1..=1024).contains(&t.len()) && t.bytes().all(|c| c.is_ascii_digit() || matches!(c, b':' | b'-')))
+}
+
 /// Whether this is a MusicBrainz release ID.
 pub fn valid_id(id: &str) -> bool {
     let b = id.as_bytes();
@@ -179,17 +226,34 @@ pub fn valid_id(id: &str) -> bool {
         })
 }
 
-/// Asks the services. [`Client::default`] asks the real ones.
-#[derive(Debug, Clone, Default)]
+/// The way out to the internet.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Proxy {
+    /// Whatever `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` and `NO_PROXY` say, if they do.
+    #[default]
+    Environment,
+    /// Straight out.
+    Direct,
+    /// Through this one. An address that can't be read is an error, never a way around it.
+    Address(String),
+}
+
+/// Asks the services.
+#[derive(Debug, Clone)]
 pub struct Client {
+    /// The client name the services are sent: the program, its version and where to find it, such
+    /// as `Name/1.0 ( https://example.org )`. Never a person's email.
+    pub user_agent: String,
+    /// The way out.
+    pub proxy: Proxy,
+    /// The only hosts it may reach, as [`host_allowed`] reads them.
+    pub hosts: &'static [&'static str],
     /// Replaces MusicBrainz's address (`https://musicbrainz.org/ws/2`) in tests.
     pub base: Option<String>,
     /// Replaces the Cover Art Archive's address in tests.
     pub cover_base: Option<String>,
     /// Replaces the address of both databases of other people's copies in tests.
     pub copies_base: Option<String>,
-    /// Replaces the client name sent.
-    pub user_agent: Option<String>,
     /// Skips the wait that keeps the program to a request a second. For tests against a stand-in
     /// on this computer only.
     pub unpaced: bool,
@@ -337,20 +401,38 @@ fn escape(s: &str) -> String {
         .collect()
 }
 
+/// How many redirects are followed: a cover's address takes two.
+const MAX_REDIRECTS: usize = 5;
+/// The largest answer to a lookup.
+const MAX_JSON: u64 = 8 << 20;
+/// The largest cover.
+const MAX_COVER: u64 = 20 << 20;
+
 impl Client {
-    fn agent(&self, timeout: Duration) -> ureq::Agent {
-        ureq::Agent::config_builder()
-            .timeout_global(Some(timeout))
+    /// Asks the real services, as the program `user_agent` names, through `proxy`, and only at
+    /// `hosts` ([`HOSTS`] for all of it).
+    pub fn new(user_agent: impl Into<String>, proxy: Proxy, hosts: &'static [&'static str]) -> Self {
+        Self { user_agent: user_agent.into(), proxy, hosts, base: None, cover_base: None, copies_base: None, unpaced: false }
+    }
+
+    fn agent(&self) -> Result<ureq::Agent, String> {
+        // A stand-in on this computer is asked directly, never through the proxy.
+        let proxy = if self.base.is_some() || self.cover_base.is_some() || self.copies_base.is_some() {
+            None
+        } else {
+            match &self.proxy {
+                Proxy::Direct => None,
+                Proxy::Environment => ureq::Proxy::try_from_env(),
+                Proxy::Address(a) => Some(ureq::Proxy::new(a).map_err(|_| "the proxy's address can't be read")?),
+            }
+        };
+        Ok(ureq::Agent::config_builder()
             .http_status_as_error(false)
-            .user_agent(self.user_agent.clone().unwrap_or_else(user_agent))
-            // A stand-in on this computer is asked directly, never through the proxy.
-            .proxy(if self.base.is_some() || self.cover_base.is_some() || self.copies_base.is_some() {
-                None
-            } else {
-                ureq::Proxy::try_from_env()
-            })
-            // TLS through aws-lc-rs, post-quantum key exchange first. Every request goes through the
-            // host's egress proxy (`HTTPS_PROXY`), which allows only the manifest's network hosts.
+            // Followed in `fetch`, which checks where each one goes.
+            .max_redirects(0)
+            .user_agent(self.user_agent.as_str())
+            .proxy(proxy)
+            // TLS through aws-lc-rs, post-quantum key exchange first.
             .tls_config(
                 ureq::tls::TlsConfig::builder()
                     .provider(ureq::tls::TlsProvider::Rustls)
@@ -358,7 +440,7 @@ impl Client {
                     .build(),
             )
             .build()
-            .into()
+            .into())
     }
 
     fn base(&self) -> &str {
@@ -369,40 +451,62 @@ impl Client {
         self.cover_base.as_deref().unwrap_or("https://coverartarchive.org")
     }
 
-    /// Refuses an address the module has no permission to reach, whatever it was built from. A
-    /// client with a stand-in's address (tests) is not held to the list.
-    pub(crate) fn allowed(&self, url: &str, overridden: bool) -> Result<(), Error> {
-        if overridden || host_allowed(url) { Ok(()) } else { Err(Error::Other("that address isn't one the module may reach".into())) }
+    /// Whether an address may be asked: it is on one of the hosts, or, in tests, at the stand-in.
+    fn allowed(&self, url: &str, stand_in: Option<&str>) -> bool {
+        host_allowed(url, self.hosts) || stand_in.is_some_and(|s| origin(s) == origin(url))
+    }
+
+    /// The one place bytes come off the network: the status and the body, at most `limit` bytes of
+    /// it, all within `most`. The address, and each one it redirects to, has to be allowed.
+    fn fetch(&self, url: &str, accept: &str, limit: u64, most: Duration, stand_in: Option<&str>) -> Result<(u16, Vec<u8>), String> {
+        const ELSEWHERE: &str = "that address isn't one this program may reach";
+        let agent = self.agent()?;
+        let end = Instant::now() + most;
+        let mut url = url.to_owned();
+        for _ in 0..=MAX_REDIRECTS {
+            if !self.allowed(&url, stand_in) {
+                return Err(ELSEWHERE.into());
+            }
+            let left = end.saturating_duration_since(Instant::now()).max(Duration::from_millis(1));
+            let req = agent.get(&url).header("Accept", accept).config().timeout_global(Some(left)).build();
+            let mut res = req.call().map_err(|e| e.to_string())?;
+            let status = res.status().as_u16();
+            if matches!(status, 301 | 302 | 303 | 307 | 308) {
+                let to = res.headers().get("Location").and_then(|v| v.to_str().ok()).ok_or(ELSEWHERE)?;
+                // On the same host, or a whole address.
+                url = if to.starts_with('/') && !to.starts_with("//") { format!("{}{to}", origin(&url)) } else { to.to_owned() };
+                continue;
+            }
+            let body = res.body_mut().with_config().limit(limit).read_to_vec().map_err(|_| "its answer can't be read")?;
+            return Ok((status, body));
+        }
+        Err("it redirects too often".into())
     }
 
     /// Asks for JSON. `Ok(None)` is a 404.
     fn get<T: for<'a> Deserialize<'a>>(&self, url: &str, most: Duration) -> Result<Option<T>, Error> {
-        self.allowed(url, self.base.is_some())?;
         if !self.unpaced {
             wait(most)?;
         }
-        let res = self.agent(Duration::from_secs(20)).get(url).header("Accept", "application/json").call();
-        let mut res = res.map_err(|e| Error::Busy(e.to_string()))?;
-        match res.status().as_u16() {
-            404 => return Ok(None),
-            200 => {}
-            s => return Err(Error::Busy(format!("it answered {s}"))),
+        let (status, body) =
+            self.fetch(url, "application/json", MAX_JSON, Duration::from_secs(20), self.base.as_deref()).map_err(Error::Busy)?;
+        match status {
+            404 => Ok(None),
+            200 => serde_json::from_slice(&body).map(Some).map_err(|_| Error::Busy("its answer can't be read".into())),
+            s => Err(Error::Busy(format!("it answered {s}"))),
         }
-        let body = res.body_mut().with_config().limit(8 << 20).read_to_vec().map_err(|_| Error::Busy("its answer can't be read".into()))?;
-        serde_json::from_slice(&body).map(Some).map_err(|_| Error::Busy("its answer can't be read".into()))
     }
 
     /// The releases a disc could be, the likeliest first: those listing its disc ID, or, when none
     /// does, those whose track lengths match. An empty answer means nobody knows the disc yet.
-    pub fn find(&self, toc: &Toc, most: Duration) -> Result<Vec<Match>, Error> {
-        let id = toc.music_brainz_id();
+    pub fn find(&self, disc: &Query, most: Duration) -> Result<Vec<Match>, Error> {
         // toc= keeps its + signs, as the service expects.
         let url = format!(
             "{}/discid/{}?cdstubs=no&fmt=json&inc={}&toc={}",
             self.base(),
-            escape(&id),
+            escape(&disc.id),
             escape("artist-credits recordings release-groups labels"),
-            toc.lookup_string()
+            disc.toc
         );
         #[derive(Deserialize, Default)]
         #[serde(default)]
@@ -410,31 +514,51 @@ impl Client {
             releases: Vec<Release>,
         }
         let Some(body) = self.get::<Body>(&url, most)? else { return Ok(vec![]) };
-        let mut out: Vec<Match> = body.releases.iter().filter_map(|r| r.to_match(&id, toc.offsets.len())).collect();
+        let mut out: Vec<Match> = body.releases.iter().filter_map(|r| r.to_match(&disc.id, disc.tracks)).collect();
         let rank = |m: &Match| i32::from(!m.exact) * 2 + i32::from(!m.has_cover);
         out.sort_by_key(rank);
         out.truncate(25);
         Ok(out)
     }
 
-    /// What the public databases know of other people's copies of a disc.
+    /// What one of the public databases answers at a path. `Ok(None)` is a disc it doesn't know.
+    fn copies_at(&self, host: &str, path: &str) -> Result<Option<Vec<u8>>, String> {
+        let known = match host {
+            ACCURATE_RIP_HOST => is_accurate_rip_path(path),
+            CTDB_HOST => is_ctdb_path(path),
+            _ => false,
+        };
+        if !known {
+            return Err(not_a_toc().to_string());
+        }
+        let url = match &self.copies_base {
+            Some(base) => format!("{base}{path}"),
+            None => format!("https://{host}{path}"),
+        };
+        let most = Duration::from_secs(20);
+        match self.fetch(&url, "*/*", ripsum::MAX_ANSWER as u64, most, self.copies_base.as_deref()) {
+            Ok((200, body)) => Ok(Some(body)),
+            Ok((404, _)) => Ok(None),
+            Ok((s, _)) => Err(format!("{host} answered {s}")),
+            Err(e) => Err(format!("{host}: {e}")),
+        }
+    }
+
+    /// What the public databases know of other people's copies of a disc. No checksum is sent: they
+    /// are compared here ([`Known::compare`]).
     pub fn copies(&self, toc: &RipToc) -> Result<Known, String> {
-        let agent = self.agent(Duration::from_secs(20));
-        ripsum::look_up(toc, &mut |host, path| {
-            let url = match &self.copies_base {
-                Some(base) => format!("{base}{path}"),
-                None => format!("https://{host}{path}"),
-            };
-            self.allowed(&url, self.copies_base.is_some()).map_err(|e| e.to_string())?;
-            let mut res = agent.get(&url).call().map_err(|e| e.to_string())?;
-            match res.status().as_u16() {
-                404 => return Ok(None),
-                200 => {}
-                s => return Err(format!("{host} answered {s}")),
-            }
-            let body = res.body_mut().with_config().limit(ripsum::MAX_ANSWER as u64).read_to_vec();
-            body.map(Some).map_err(|_| format!("{host}'s answer can't be read"))
-        })
+        ripsum::look_up(toc, &mut |host, path| self.copies_at(host, path))
+    }
+
+    /// The same, as the two databases answered it, for a program that reads the disc somewhere else:
+    /// AccurateRip and then the CUETools database, asked at the paths [`RipToc`] gives. Each is the
+    /// body, `None` when it doesn't know the disc, or why there is no answer. Paths that hold more
+    /// than a disc's numbers are refused before anything is asked.
+    pub fn copies_raw(&self, accurate_rip: &str, ctdb: &str) -> Result<[Result<Option<Vec<u8>>, String>; 2], Error> {
+        if !is_accurate_rip_path(accurate_rip) || !is_ctdb_path(ctdb) {
+            return Err(not_a_toc());
+        }
+        Ok([self.copies_at(ACCURATE_RIP_HOST, accurate_rip), self.copies_at(CTDB_HOST, ctdb)])
     }
 
     /// One release by its ID, for when a person picked it.
@@ -458,14 +582,11 @@ impl Client {
             return Err(Error::Other("not a release ID".into()));
         }
         let url = format!("{}/release/{release_id}/front-{size}", self.cover_base());
-        self.allowed(&url, self.cover_base.is_some())?;
-        let mut res = self.agent(Duration::from_secs(30)).get(&url).call().map_err(|e| Error::Busy(e.to_string()))?;
-        if res.status().as_u16() != 200 {
-            return Err(Error::Other("no cover for this release".into()));
+        let most = Duration::from_secs(30);
+        match self.fetch(&url, "image/*", MAX_COVER, most, self.cover_base.as_deref()).map_err(Error::Busy)? {
+            (200, picture) => Ok(picture),
+            _ => Err(Error::Other("no cover for this release".into())),
         }
-        let mut out = Vec::new();
-        res.body_mut().as_reader().take(20 << 20).read_to_end(&mut out).map_err(|e| Error::Busy(e.to_string()))?;
-        Ok(out)
     }
 }
 
@@ -486,3 +607,8 @@ pub fn is_picture(b: &[u8]) -> bool {
         || b.starts_with(b"GIF8")
         || (b.len() >= 12 && &b[..4] == b"RIFF" && &b[8..12] == b"WEBP")
 }
+
+#[cfg(any(test, feature = "stand-in"))]
+pub mod stand_in;
+#[cfg(test)]
+mod tests;

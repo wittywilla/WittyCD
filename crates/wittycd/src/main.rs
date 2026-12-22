@@ -28,7 +28,6 @@ mod cli;
 mod discs;
 mod host;
 mod itemfs;
-mod lookup;
 mod plays;
 mod routes;
 mod scan;
@@ -43,6 +42,13 @@ use witty_disc_check::{
     DiscKind, Line, LineError,
     module::{self as check_module, Diagnose},
 };
+
+/// Asks the services which album a disc is, as WittyCD. Its requests go through the host's egress
+/// proxy, which the host gives as `HTTPS_PROXY`, and only to the hosts `witty.json` lists.
+fn lookup_client() -> wittycd_lookup::Client {
+    let name = concat!("WittyCD/", env!("CARGO_PKG_VERSION"), " ( https://github.com/wittywilla/WittyCD )");
+    wittycd_lookup::Client::new(name, wittycd_lookup::Proxy::Environment, wittycd_lookup::HOSTS)
+}
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();

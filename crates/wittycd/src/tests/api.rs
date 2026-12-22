@@ -3,17 +3,18 @@
 
 //! The routes and the matches source, against a stand-in server and a stand-in MusicBrainz.
 
-use super::util::{DISC, Fake, REL, Stub, releases};
-use crate::{
-    lookup::Client,
-    routes::{
-        self, PositionBody, State, do_check, do_cover, do_describe, do_get, do_identify, do_identify_command, do_matches, do_position,
-        do_put_settings, do_settings, do_source,
-    },
+use super::util::{DISC, Fake};
+use crate::routes::{
+    self, PositionBody, State, do_check, do_cover, do_describe, do_get, do_identify, do_identify_command, do_matches, do_position,
+    do_put_settings, do_settings, do_source,
 };
 use serde_json::{Value, json};
 use std::sync::Arc;
 use witty::module::SourceRequest;
+use wittycd_lookup::{
+    Client,
+    stand_in::{REL, Stub, releases},
+};
 
 /// A release whose "cover" is a web page.
 const NOT_A_PICTURE: &str = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
@@ -47,7 +48,7 @@ fn state() -> (Arc<State>, Stub) {
             base: Some(format!("{}/ws/2", stub.base)),
             cover_base: Some(format!("{}/cover", stub.base)),
             unpaced: true,
-            ..Client::default()
+            ..crate::lookup_client()
         },
         ..State::default()
     };
@@ -231,7 +232,7 @@ async fn a_scan_leaves_a_choice_and_a_dead_service_alone() {
     let (it, d) = opened(&s, &known).await;
     let with = |status: u16, body: Vec<u8>| {
         let stub = Stub::start(move |_| (status, "application/json", body.clone()));
-        let lookup = Client { base: Some(stub.base.clone()), cover_base: Some(stub.base.clone()), unpaced: true, ..Client::default() };
+        let lookup = Client { base: Some(stub.base.clone()), cover_base: Some(stub.base.clone()), unpaced: true, ..crate::lookup_client() };
         (Arc::new(State { lookup, ..State::default() }), stub)
     };
     let mut two: Value = serde_json::from_slice(&releases(&d.toc().music_brainz_id())).unwrap();
@@ -455,8 +456,10 @@ async fn a_check_compares_copies_only_when_that_is_on() {
     }
     let known = path.clone();
     let stub = Stub::start(move |t| if t == known { (200, "application/octet-stream", bin.clone()) } else { (404, "text/plain", vec![]) });
-    let st =
-        Arc::new(State { lookup: Client { copies_base: Some(stub.base.clone()), unpaced: true, ..Client::default() }, ..State::default() });
+    let st = Arc::new(State {
+        lookup: Client { copies_base: Some(stub.base.clone()), unpaced: true, ..crate::lookup_client() },
+        ..State::default()
+    });
 
     let mut s = Fake::with_disc(1, true);
     let v = do_check(&s, &st, DISC).await.unwrap();
@@ -471,7 +474,7 @@ async fn a_check_compares_copies_only_when_that_is_on() {
 
     // Databases that can't be reached don't fail the check.
     let dead = Arc::new(State {
-        lookup: Client { copies_base: Some("http://127.0.0.1:1".into()), unpaced: true, ..Client::default() },
+        lookup: Client { copies_base: Some("http://127.0.0.1:1".into()), unpaced: true, ..crate::lookup_client() },
         ..State::default()
     });
     let v = do_check(&s, &dead, DISC).await.unwrap();

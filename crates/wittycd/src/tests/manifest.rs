@@ -5,7 +5,6 @@
 //! host reads describe what this program does.
 
 use crate::{
-    lookup::HOSTS,
     routes::{self, State},
     scan::EXTENSIONS,
 };
@@ -13,6 +12,7 @@ use axum::{body::Body, http::Request};
 use serde_json::Value;
 use std::{collections::BTreeSet, sync::Arc};
 use tower::ServiceExt;
+use wittycd_lookup::HOSTS;
 
 fn root() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")

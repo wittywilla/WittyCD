@@ -61,7 +61,7 @@ pub fn main(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Option
         Cmd::Info(a) => run(&a, out, err, |d, json, out| if json { print_json(&d.facts(), out) } else { info(d, out) }.map(|()| 0)),
         Cmd::Check { image: a, compare } => run(&a, out, err, |d, json, out| {
             let r = d.check(None);
-            let copies = if compare { crate::routes::compare(&crate::lookup::Client::default(), d) } else { None };
+            let copies = if compare { crate::routes::compare(&crate::lookup_client(), d) } else { None };
             if json {
                 let mut v = serde_json::to_value(&r)?;
                 match &copies {

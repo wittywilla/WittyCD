@@ -10,6 +10,10 @@ license = "AGPL-3.0-or-later"
 repository = "https://github.com/wittywilla/WittyCD"
 publish = false
 
+[workspace.dependencies]
+witty-disc-image = { git = "https://github.com/wittywilla/WittyDisc", rev = "001d2d4676b79c88a46f2790e15034c37a06f80a" }
+wittycd-lookup = { path = "crates/wittycd-lookup" }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"
