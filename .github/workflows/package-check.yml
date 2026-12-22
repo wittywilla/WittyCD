@@ -44,7 +44,7 @@ jobs:
           node-version: 26
       - name: Build the web part
         run: npm ci --ignore-scripts --no-audit --no-fund && npm run build
-      - uses: wittywilla/WittyMediaSDK@34772969b8f5627f186ce9a20e5abcaf39593c90
+      - uses: wittywilla/WittyMediaSDK@757b9e3b4da5c2e74aa0521a0e726f5793bb5886
         with:
           strict: "true"
           pack: "true"
