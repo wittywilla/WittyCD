@@ -67,6 +67,7 @@ The module is built on the SDK at `1a48f7a`: `witty` in `Cargo.toml` and the act
 - **History** (`history.read`, `history.write`, both optional): the place a person left a disc, in seconds into the
   whole-disc stream, which is what the app's own player counts in too.
 - **`Item` doesn't say which module claimed it**, so `cd_item` still tells a disc by its files' endings.
+  For the second SDK pin: when `Item` has its module and kind, `cd_item` in `routes.rs` asks those instead.
 
 ## Hidden audio, and other people's copies
 
