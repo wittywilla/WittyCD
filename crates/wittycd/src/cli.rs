@@ -2,7 +2,8 @@
 // Copyright (C) 2026 WittyWilla and contributors
 
 //! The command line: `wittycd info [--json] <image>` and `wittycd check [--json] <image>`. It reads
-//! nothing but the image and writes nothing, and its output holds no audio, so it is safe to attach
+//! nothing but the image and writes nothing, asks nobody anything unless `check` is told to
+//! `--compare`, and its output holds no audio, so it is safe to attach
 //! to a bug report. Exit codes: 0 fine, 1 the image can't be read or `check` found a problem, 2 the
 //! arguments make no sense.
 
@@ -24,7 +25,14 @@ enum Cmd {
     /// Tracks, indexes, CD-TEXT, flags and disc ID.
     Info(Image),
     /// Read the whole image and report what is wrong with it.
-    Check(Image),
+    Check {
+        #[command(flatten)]
+        image: Image,
+        /// Compare each track's checksum with other people's copies, in the AccurateRip and CUETools
+        /// databases. Only the disc's table of contents is sent: the checksums are compared here.
+        #[arg(long)]
+        compare: bool,
+    },
 }
 
 #[derive(clap::Args)]
@@ -51,15 +59,33 @@ pub fn main(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Option
     };
     Some(match cli.cmd {
         Cmd::Info(a) => run(&a, out, err, |d, json, out| if json { print_json(&d.facts(), out) } else { info(d, out) }.map(|()| 0)),
-        Cmd::Check(a) => run(&a, out, err, |d, json, out| {
+        Cmd::Check { image: a, compare } => run(&a, out, err, |d, json, out| {
             let r = d.check(None);
+            let copies = if compare { crate::routes::compare(&crate::lookup::Client::default(), d) } else { None };
             if json {
-                print_json(&r, out)?;
+                let mut v = serde_json::to_value(&r)?;
+                match &copies {
+                    Some(Ok(c)) => v["copies"] = serde_json::to_value(c)?,
+                    Some(Err(e)) => v["copiesError"] = e.as_str().into(),
+                    None => {}
+                }
+                print_json(&v, out)?;
             } else {
                 for f in &r.findings {
                     writeln!(out, "{:<8} {}", severity(f.severity), f.text)?;
                 }
                 writeln!(out, "checked {} sectors in {} audio tracks: {}", r.sectors, r.audio_tracks, r.summary)?;
+                match &copies {
+                    Some(Ok(c)) => {
+                        for t in &c.tracks {
+                            writeln!(out, "track {:02} {}", t.number, t.text())?;
+                        }
+                        writeln!(out, "{}", c.summary)?;
+                    }
+                    Some(Err(e)) => writeln!(out, "{e}")?,
+                    None if compare => writeln!(out, "This disc has no table of contents the databases could know.")?,
+                    None => {}
+                }
             }
             Ok(i32::from(r.worst == Severity::Problem))
         }),
@@ -130,7 +156,7 @@ fn info(d: &Disc, out: &mut dyn Write) -> std::io::Result<()> {
     let _ = writeln!(s, "disc ID {}, CDDB ID {}", f.disc_id, f.cddb_id);
     let _ = writeln!(s, "table of contents: {}", f.toc);
     if d.hidden_track {
-        s.push_str("hidden track: audio in track 1's pregap\n");
+        s.push_str("hidden track: audio in track 1's pregap, played as track 0\n");
     }
     if d.has_graphics {
         s.push_str("CD+G graphics: yes\n");

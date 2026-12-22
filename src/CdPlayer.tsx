@@ -6,18 +6,16 @@
 //
 // Left out of the old web app's page, with why:
 //  - the visualizer (V) and Play On: they are the app's own player's, which a view's frame can't
-//    reach; the view hands the disc to that player (Play on another device, or by leaving the view);
-//  - the drive's insert sound: the view never makes a sound of its own, so insertSound only says
-//    whether the app's own player would;
-//  - saving the place on the disc: the Host API has no call for a person's progress.
+//    reach; the view hands the disc to that player (Play on another device, or by leaving the view).
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import {
-  SECTORS_PER_SEC, announcement, clock, discPlace, displayTitle, generatedArt, identifyLabel, keyAction, nextRepeat, nextTimeMode, offersCompressed,
+  HIDDEN, SECTORS_PER_SEC, announcement, audioTrack, clock, discPlace, displayTitle, generatedArt, hiddenTrack, identifyLabel, keyAction, nextRepeat, nextTimeMode, offersCompressed,
   programAdd, programRemove, repeatLabel, repeatText, spoken, timeDisplay, two,
   type CdDisc, type CdQuality, type TimeMode,
 } from './engine.ts'
 import { DEFAULT_SETTINGS, type Host, type Match, type Settings } from './host.ts'
 import { canHls, useCdEngine, type CdActions, type CdNow } from './player.ts'
+import { playInsert } from './sound.ts'
 import { CdGraphics } from './CdGraphics.tsx'
 import { IconClose, IconDevices, IconDisc, IconEject, IconFf, IconInfo, IconNext, IconPause, IconPlay, IconPlus, IconPrev, IconRew, IconSearch, IconStop, IconTrash } from './icons.tsx'
 
@@ -154,6 +152,12 @@ export function CdPlayer({ host }: { host: Host }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [discId])
 
+  // The drive's sound goes with the animation, and stops with it.
+  useEffect(() => {
+    if (phase === 'inserting' && disc?.insertSound && settings.insertSound) return playInsert()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase])
+
   useEffect(() => { if (phase === 'ready') playKey.current?.focus({ preventScroll: true }) }, [phase])
 
   // Leaving the view while the disc plays hands it to the app's own player (extends.players' stream),
@@ -280,8 +284,7 @@ export function CdPlayer({ host }: { host: Host }) {
               <div className="cdw-list-head" aria-hidden="true"><span>#</span><span>Title</span><span>Length</span></div>
               <TrackRows disc={disc} now={mine} playing={playing} editing={editing}
                 onPlay={(n) => { if (mine) actions.goTrack(n, true) }}
-                onAdd={(n) => actions.setProgram(programAdd(mine?.program || null, n))}
-                onHidden={() => actions.goHidden()} />
+                onAdd={(n) => actions.setProgram(programAdd(mine?.program || null, n))} />
             </div>
           </aside>
         </div>
@@ -372,27 +375,18 @@ function Display({ disc, now, playing, timeMode, cycleTime, meterL, meterR }: { 
   )
 }
 
-function TrackRows({ disc, now, playing, editing, onPlay, onAdd, onHidden }: { disc: CdDisc; now: CdNow | null; playing: boolean; editing: boolean; onPlay: (n: number) => void; onAdd: (n: number) => void; onHidden: () => void }) {
-  const first = disc.tracks.find((t) => t.audio)
+function TrackRows({ disc, now, playing, editing, onPlay, onAdd }: { disc: CdDisc; now: CdNow | null; playing: boolean; editing: boolean; onPlay: (n: number) => void; onAdd: (n: number) => void }) {
+  const hidden = hiddenTrack(disc)
   return (
     <ol className="cdp-tracks">
-      {disc.hiddenTrack && first && (
-        <li>
-          <button className="cdp-row" onClick={onHidden} disabled={!now}>
-            <span className="n">00</span>
-            <span className="t"><b>Hidden track</b><small>Before track 1, where most players never look</small></span>
-            <span className="d">{clock((first.start - first.pregap) / SECTORS_PER_SEC)}</span>
-          </button>
-        </li>
-      )}
-      {disc.tracks.map((t) => {
+      {[...(hidden ? [hidden] : []), ...disc.tracks].map((t) => {
         const on = now?.track?.number === t.number && !now.stopped
         const pos = now?.order ? now.order.indexOf(t.number) : -1
         return (
           <li key={t.number} className={on ? 'on' : ''}>
             <button className="cdp-row" onClick={() => t.audio && onPlay(t.number)} disabled={!t.audio || !now} aria-current={on ? 'true' : undefined}>
               <span className="n">{on && playing ? <i className="cdp-eq" aria-hidden="true"><b /><b /><b /></i> : two(t.number)}</span>
-              <span className="t"><b>{t.title}</b>{t.artist && <small>{t.artist}</small>}{!t.audio && <small>Not played: this is the disc’s data</small>}</span>
+              <span className="t"><b>{t.title}</b>{t.artist && <small>{t.artist}</small>}{t.number === HIDDEN && <small>Before track 1, where most players never look</small>}{!t.audio && <small>Not played: this is the disc’s data</small>}</span>
               {pos >= 0 && <span className="p" title="Place in the order">{pos + 1}</span>}
               {t.preEmphasis && <span className="p" title="This track has pre-emphasis, which is being corrected">PRE</span>}
               <span className="d">{t.audio ? clock((t.end - t.start) / SECTORS_PER_SEC) : ''}</span>
@@ -406,7 +400,7 @@ function TrackRows({ disc, now, playing, editing, onPlay, onAdd, onHidden }: { d
 }
 
 function ProgramBar({ program, disc, onChange, onDone }: { program: number[] | null; disc: CdDisc; onChange: (p: number[] | null) => void; onDone: () => void }) {
-  const name = (n: number) => disc.tracks.find((t) => t.number === n)?.title || `Track ${n}`
+  const name = (n: number) => audioTrack(disc, n)?.title || `Track ${n}`
   return (
     <div className="cdp-program" role="group" aria-label="Program">
       <p className="muted">{program?.length ? 'Plays in this order, without gaps between neighbouring tracks of the disc.' : 'Add tracks with the plus buttons below to choose your own order.'}</p>

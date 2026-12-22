@@ -20,7 +20,10 @@ Plays images of audio CDs in [WittyMediaServer](https://github.com/wittywilla/Wi
 - **Plays in a CD player.** It is a view of module API 7: one page, the same on every device, with a plain page for apps that draw no views.
 - **Finds which album a disc is.** An administrator chooses from what MusicBrainz knows, in the player or on the page *Find this album*. Only the disc's table of contents is sent, through the server's egress proxy.
 - **Reports problems.** Scrambled audio shows up as noise and is reported, and so is a surround-sound disc. Nothing is decrypted or bypassed.
-- **Is a command-line tool too.** `wittycd info` and `wittycd check` read an image on this computer.
+- **Finds hidden audio.** What a disc holds before track 1 is listed and played as track 0.
+- **Carries on where you left a disc,** for each person.
+- **Compares a disc with other people's copies,** when an administrator turns that on: the AccurateRip and CUETools databases are asked with the table of contents alone, and the checksums are compared on the server.
+- **Is a command-line tool too.** `wittycd info` and `wittycd check` read an image on this computer. `check --compare` asks those databases too.
 
 It doesn't read these:
 

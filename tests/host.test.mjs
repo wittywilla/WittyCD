@@ -49,6 +49,8 @@ test('each part asks its own route, with its id in the path', async () => {
   assert.equal(await h.compressed('7', { tracks: [2], loops: 8 }), 'https://host/hls.m3u8')
   assert.deepEqual(await h.settings(), { quality: 'compressed', insertEffect: true, insertSound: true }, 'the defaults fill in what isn’t set')
   await h.saveSettings({ quality: 'lossless' })
+  await h.savePosition(7, 61)
+  await h.savePosition('7', 0, true)
   await h.library(2)
   await h.playInApp('7', -3)
   assert.equal(await h.poster('7'), 'https://host/poster')
@@ -60,9 +62,11 @@ test('each part asks its own route, with its id in the path', async () => {
     ['cdCompressed', { path: { id: '7' }, body: { tracks: [2], loops: 8 } }],
     ['getMySettings', undefined],
     ['putMySettings', { body: { values: { quality: 'lossless' } } }],
+    ['saveCdPosition', { path: { id: '7' }, body: { positionSec: 61 } }],
+    ['saveCdPosition', { path: { id: '7' }, body: { positionSec: 0, done: true } }],
     ['navigate', { library: '2' }],
     ['play', '7', 0],
-    ['image', '7', { kind: 'primary', width: 600 }],
+    ['image', '7', { kind: 'poster', width: 600 }],
   ])
 })
 

@@ -20,7 +20,8 @@
 //!
 //! Run by a host, it is the module: the disc and its stream for the CD player view, its CD+G
 //! pictures, finding which album a disc is (MusicBrainz, through the host's egress proxy), the
-//! library scan's identify and describe, and the administrator's check. Run as `wittycd info` or
+//! library scan's identify and describe, and the administrator's checks: of the open discs, and of an
+//! image picked in diagnostics. Run as `wittycd info` or
 //! `wittycd check`, it is the old command-line tool, reading an image on this computer.
 
 mod cli;
@@ -38,6 +39,10 @@ use host::{CxServer, Server};
 use routes::State;
 use std::{process::ExitCode, sync::Arc, time::Duration};
 use witty::{Cx, Module, Problem, module::Describe};
+use witty_disc_check::{
+    DiscKind, Line, LineError,
+    module::{self as check_module, Diagnose},
+};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -100,10 +105,27 @@ fn module(st: Arc<State>) -> Module {
             let st = ident.clone();
             async move { routes::do_identify_command(&CxServer(&cx), &st, &q).await }
         })
+        // An image an administrator picked by its path. The runtime stops it on task.cancelled.
+        .diagnose(|cx, req| async move {
+            let d = Diagnose { want: DiscKind::AudioCd, damage: true, engine: None, no_turn };
+            check_module::diagnose(&cx, &CHECKS, &req, d).await
+        })
         .check(routes::CHECK, move |_| {
             let st = check.clone();
             async move { Ok(routes::run_discs_check(&st).await) }
         })
+}
+
+/// The line picked images wait in: one is read at a time.
+static CHECKS: Line = Line::new();
+
+/// Why a picked image can't be checked now.
+fn no_turn(e: LineError) -> Problem {
+    match e {
+        LineError::Full => Problem::new(429, "WITTYCD429", "Too many checks are waiting", "Other discs are being checked first.")
+            .fix("Try again when one of them has finished."),
+        LineError::Closed => Problem::new(503, "WITTYCD503", "Busy", "The module is stopping."),
+    }
 }
 
 /// scanIdentify: a file is judged by what it holds, read through `readScanFile` (LIB-022).

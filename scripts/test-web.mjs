@@ -62,7 +62,7 @@ test('every route the page calls is one api.json documents, for the right people
   for (const [path, item] of Object.entries(api.paths)) for (const op of Object.values(item)) documented.set(op.operationId, { path, op })
   const used = new Set()
   for (const m of page.matchAll(/\b(?:call|media)\(\s*'(\w+)'/g)) used.add(m[1])
-  assert.deepEqual([...used].sort(), ['cdCompressed', 'cdCover', 'cdGraphics', 'cdMatches', 'cdStream', 'getCd', 'getMySettings', 'identifyCd', 'putMySettings'])
+  assert.deepEqual([...used].sort(), ['cdCompressed', 'cdCover', 'cdGraphics', 'cdMatches', 'cdStream', 'getCd', 'getMySettings', 'identifyCd', 'putMySettings', 'saveCdPosition'])
   const admin = ['cdMatches', 'identifyCd']
   for (const name of used) assert.equal(documented.get(name)?.op['x-witty-auth'], admin.includes(name) ? 'admin' : 'user', name)
   const params = (id) => (documented.get(id).op.parameters ?? []).filter((p) => p.in === 'query').map((p) => p.name).sort()
@@ -70,7 +70,7 @@ test('every route the page calls is one api.json documents, for the right people
   for (const q of ['from', 'sectors', 'encoding']) assert.ok(params('cdGraphics').includes(q), `cdGraphics takes ${q}`)
   assert.ok(params('cdCover').includes('release'))
   assert.equal(documented.get('cdStream').path, '/cds/{item}/stream', 'the app’s player fills only a parameter named item')
-  for (const id of ['getCd', 'cdCompressed', 'cdGraphics', 'cdMatches', 'identifyCd', 'cdCover']) assert.match(documented.get(id).path, /^\/cds\/\{id\}/, id)
+  for (const id of ['getCd', 'saveCdPosition', 'cdCompressed', 'cdGraphics', 'cdMatches', 'identifyCd', 'cdCover']) assert.match(documented.get(id).path, /^\/cds\/\{id\}/, id)
   assert.ok(documented.get('identifyCd').op.requestBody, 'identify takes the release in its body')
   assert.ok(documented.get('putMySettings').op.requestBody)
 })

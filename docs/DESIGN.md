@@ -58,14 +58,28 @@ The module is built on the SDK at `86125d3`: `witty` in `Cargo.toml` and the act
   - With no format, `cdStream` answers WAV, so that player can seek with `Range`. The view always names its format.
   - Leaving the view while it plays (`pagehide`) hands the disc to that player with `witty.play`, at its place on the whole disc (`discPlace`). "Play on another device" does the same and pauses the view.
   - The visualizer and Play On are that player's. This makes CD-051 done, and CD-045 and CD-049 with it.
-- **scan identify `files`**: not used. Identify can't read the sheet, so the group joins a sheet and the image of its name instead.
+- **scan identify `files`**: a claimed sheet lists the data files it names, so the server makes one item of them.
+- **`extends.diagnose`** (kind `cd`): an image an administrator picks by its path, read by the disc modules' shared
+  `witty_disc_check::module::diagnose`, one at a time.
+- **History** (`history.read`, `history.write`, both optional): the place a person left a disc, in seconds into the
+  whole-disc stream, which is what the app's own player counts in too.
+- **`Item` doesn't say which module claimed it**, so `cd_item` still tells a disc by its files' endings.
+
+## Hidden audio, and other people's copies
+
+- **Audio before track 1 is track 0**, in the stream route, the player's list, programs, repeat and rips. A disc
+  still starts at track 1; rewinding off its start finds it.
+- **Comparing copies** (`compareCopies`, off): the check asks the AccurateRip and CUETools databases with the table of
+  contents alone, and compares the checksums here. The disc is read a second time only when one of them knows it.
+  A track that differs is told, not called a fault: another pressing differs too.
+- **The sound of the disc going in** is worked out in the page (`src/sound.ts`); there is no recording.
 
 **Decision:** `cdStream` is `/cds/{item}/stream`, while every other route takes `{id}`. The host fills a player's stream route only through a parameter named `item` (module-sdk, and EXTENSION-POINTS.md under Players). `witty check` will refuse a stream route without one (WM1020).
 
 ## The visualizer and "Play on another device" (CD-045, CD-049)
 
 Neither is dropped: the owner wants no feature missing. Both are the app's own player's, which a view's
-frame can't reach. Once the SDK's player `stream` and `witty.media` land (CD-051), a CD plays through the
-app's own player, and with it come the app's visualizer (the V key and button, when the app has one) and its
-play-on button. Until then the rows stay `partial` with that note. Decided 2026-12-17 with the disc
+frame can't reach. Through the SDK's player `stream` and `witty.media` (CD-051) a CD plays in the app's own
+player, and with it come the app's visualizer (the V key and button, when the app has one) and its play-on
+button. Decided 2026-12-17 with the disc
 modules' coordinator, for the owner's rule that nothing goes missing.

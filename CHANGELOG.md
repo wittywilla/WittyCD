@@ -7,7 +7,7 @@ What changed in WittyCD, newest first. What changed before it had a repository o
 
 ### What's new
 
-- On WittyDisc 08e9427: the disc engine's errors are standard Rust errors (a kind, and the cause behind each), and ISO data tracks read Joliet and Rock Ridge names.
+- On WittyDisc 9411616: the disc engine's errors are standard Rust errors (a kind, and the cause behind each), and ISO data tracks read Joliet and Rock Ridge names.
 - **A scan finds each disc's album by itself**, by its table of contents alone, unless an administrator turns "Find each disc's album online" off. A disc that could be several albums keeps its own names until somebody chooses, and names already found or chosen are never replaced. A server with no internet asks once, not for every disc.
 - **Discs open on the new server**, which keeps its own kind for an item a module claims.
 - **Discs have covers**, in the library and in the CD player: the picture beside the disc (named after it, or cover, folder or front), else the cover of the album it was found to be. A picture an administrator chose always stays.
@@ -15,6 +15,13 @@ What changed in WittyCD, newest first. What changed before it had a repository o
 - **Looking up an album happens in the module**, through the server's egress proxy. The engine has no network code, and a test says so.
 - The disc plays on in the app's own player when you leave the CD player, at the same place on the disc, and that player's visualizer and Play On work with it.
 - The compressed (AAC) sound quality and splitting a sheet's MP3 or other sound file work through the host's `transcode` (SDK bc41817); a sheet's audio in a folder of its own is found by its path.
+
+- **Audio hidden before track 1 is a track of its own** (00): in the list, in your own order, with repeat and at the display.
+- **A disc carries on where you left it,** for each person, when the server keeps places for the module.
+- **An administrator can pick a disc image in diagnostics** and be told what is wrong with it.
+- **A check can compare the disc with other people's copies** in the AccurateRip and CUETools databases (setting "Compare discs with other people's copies", off; `wittycd check --compare`). Only the table of contents is sent: the checksums are compared here.
+- **The drive's sound when a disc goes in** plays in the CD player, unless a person turns it off.
+- Media keys, headset buttons and the lock screen work the CD player through the browser's media session.
 
 ### Changed and fixed
 

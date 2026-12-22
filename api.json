@@ -448,7 +448,7 @@
     "/cds/{id}/check": {
       "post": {
         "operationId": "checkCd",
-        "summary": "Check this disc: read every audio sector and say what is wrong with it.",
+        "summary": "Check this disc: read every audio sector and say what is wrong with it. When an administrator has turned that on, its tracks are compared with other people's copies too.",
         "x-witty-auth": "admin",
         "parameters": [
           {
@@ -528,6 +528,49 @@
             "$ref": "#/components/responses/Problem"
           },
           "403": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/cds/{id}/position": {
+      "put": {
+        "operationId": "saveCdPosition",
+        "summary": "Keeps where the person asking has got to on the disc, for them alone.",
+        "x-witty-auth": "user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The disc's item.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Position"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Kept, or the server keeps no places for this module."
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
             "$ref": "#/components/responses/Problem"
           }
         }
@@ -728,7 +771,8 @@
             "type": "number"
           },
           "positionSec": {
-            "type": "number"
+            "type": "number",
+            "description": "Where the person asking left the disc, in seconds into the whole disc as it is streamed. 0 at the start, or when the server keeps no places for this module."
           },
           "tracks": {
             "type": "array",
@@ -737,7 +781,8 @@
             }
           },
           "hiddenTrack": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "There is audio before track 1. It plays as track 0."
           },
           "hasGraphics": {
             "type": "boolean"
@@ -1008,6 +1053,9 @@
           },
           "report": {
             "type": "object"
+          },
+          "copies": {
+            "$ref": "#/components/schemas/Copies"
           }
         }
       },
@@ -1049,6 +1097,74 @@
           }
         },
         "additionalProperties": false
+      },
+      "Position": {
+        "type": "object",
+        "required": [
+          "positionSec"
+        ],
+        "properties": {
+          "positionSec": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Seconds into the whole disc as it is streamed; 0 forgets the place."
+          },
+          "done": {
+            "type": "boolean",
+            "description": "The disc played to its end."
+          }
+        }
+      },
+      "Found": {
+        "type": "object",
+        "required": [
+          "same",
+          "known"
+        ],
+        "properties": {
+          "same": {
+            "type": "integer",
+            "description": "Copies with the same checksum."
+          },
+          "known": {
+            "type": "integer",
+            "description": "All the copies it knows."
+          }
+        }
+      },
+      "Copies": {
+        "type": "object",
+        "required": [
+          "tracks",
+          "summary"
+        ],
+        "properties": {
+          "summary": {
+            "type": "string"
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "number",
+                "accurateRip",
+                "ctdb"
+              ],
+              "properties": {
+                "number": {
+                  "type": "integer"
+                },
+                "accurateRip": {
+                  "$ref": "#/components/schemas/Found"
+                },
+                "ctdb": {
+                  "$ref": "#/components/schemas/Found"
+                }
+              }
+            }
+          }
+        }
       }
     }
   }

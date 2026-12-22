@@ -21,7 +21,7 @@ use std::{
 };
 use witty::{
     Problem,
-    host::{Item, ItemFile, ItemPatch},
+    host::{HistoryPut, Item, ItemFile, ItemPatch},
     module::Person,
 };
 
@@ -132,6 +132,10 @@ pub struct Fake {
     pub no_lookup: bool,
     /// An administrator chose the disc's poster by hand.
     pub own_poster: bool,
+    /// The administrator lets a check compare discs with other people's copies.
+    pub compares: bool,
+    /// How far people got, as saved.
+    pub places: Mutex<Vec<HistoryPut>>,
     /// This person's settings for the module, as saved.
     pub settings: Mutex<BTreeMap<String, Value>>,
 }
@@ -213,6 +217,19 @@ impl Server for Fake {
 
     async fn finds_albums(&self) -> bool {
         !self.no_lookup
+    }
+
+    async fn compares_copies(&self) -> bool {
+        self.compares
+    }
+
+    async fn position(&self, _id: &str, person: &str) -> f64 {
+        self.places.lock().unwrap().iter().rfind(|p| p.person == person).and_then(|p| p.position).unwrap_or(0.0)
+    }
+
+    async fn save_position(&self, _id: &str, put: HistoryPut) -> Result<(), Problem> {
+        self.places.lock().unwrap().push(put);
+        Ok(())
     }
 
     async fn transcode(&self, request: Value) -> Result<Value, Problem> {

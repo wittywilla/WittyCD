@@ -17,7 +17,7 @@ use std::{
 };
 use witty::{
     Cx, Problem,
-    host::{HostClient, Item, ItemPatch, PersonSettings},
+    host::{GetItemParams, HistoryPut, HostClient, Item, ItemPatch, PersonSettings},
     module::Person,
     web::{HeaderMap, header},
 };
@@ -52,6 +52,13 @@ pub trait Server: Send + Sync {
     /// Starts a play session of a disc for a person (`startSession`, music): its id, and how to
     /// end it. The server refuses one the person may not have now (screen time, the kind off).
     fn start_play(&self, it: &Item, person: &str) -> impl Future<Output = Result<(String, crate::plays::End), Problem>> + Send;
+    /// Whether an administrator lets a check compare a disc with other people's copies.
+    fn compares_copies(&self) -> impl Future<Output = bool> + Send;
+    /// How far into an item a person got, in seconds; 0 when the server keeps no places for this
+    /// module.
+    fn position(&self, id: &str, person: &str) -> impl Future<Output = f64> + Send;
+    /// Keeps how far into an item a person got.
+    fn save_position(&self, id: &str, put: HistoryPut) -> impl Future<Output = Result<(), Problem>> + Send;
 }
 
 /// The server, from inside a route.
@@ -92,6 +99,23 @@ impl Server for CxServer<'_> {
             // Nothing is sent to anyone unless the setting is known to allow it.
             Err(_) => false,
         }
+    }
+
+    async fn compares_copies(&self) -> bool {
+        match self.0.host_as_module().get_settings().await {
+            Ok(s) => s.values.get("compareCopies").and_then(Value::as_bool).unwrap_or(false),
+            Err(_) => false,
+        }
+    }
+
+    async fn position(&self, id: &str, person: &str) -> f64 {
+        let q = GetItemParams { watched_by: Some(person.to_string()), ..Default::default() };
+        let Ok(it) = self.0.host_as_module().get_item(id, &q).await else { return 0.0 };
+        it.watched.iter().find(|w| w.person == person).and_then(|w| w.position).unwrap_or(0.0)
+    }
+
+    async fn save_position(&self, id: &str, put: HistoryPut) -> Result<(), Problem> {
+        self.0.host_as_module().put_history(id, &put).await
     }
 
     async fn transcode(&self, request: Value) -> Result<Value, Problem> {

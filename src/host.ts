@@ -51,6 +51,8 @@ export type Host = {
   poster: (id: Id) => Promise<string>
   settings: () => Promise<Settings>
   saveSettings: (values: Partial<Settings>) => Promise<void>
+  /** Keeps where the person has got to on the disc, as discPlace has it; 0 forgets it. */
+  savePosition: (id: Id, positionSec: number, done?: boolean) => Promise<void>
   toast: (text: string) => void
   library: (id: Id) => Promise<void>
   playInApp: (id: Id, positionSec: number) => Promise<void>
@@ -90,6 +92,9 @@ export function hostOf(b: Bridge): Host {
       return { ...DEFAULT_SETTINGS, ...(r?.values ?? {}) }
     },
     saveSettings: async (values) => { await b.call('putMySettings', { body: { values } }) },
+    savePosition: async (id, positionSec, done) => {
+      await b.call('saveCdPosition', { path: { id: s(id) }, body: { positionSec: Math.max(0, positionSec), ...(done && { done }) } })
+    },
     toast: (text) => { b.notify(text).catch(() => {}) },
     library: async (id) => { await b.navigate({ library: s(id) }) },
     playInApp: async (id, positionSec) => { await b.play(s(id), Math.max(0, positionSec)) },

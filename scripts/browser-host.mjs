@@ -122,6 +122,7 @@ export function fixtures(module) {
       switch (op[1]) {
         case 'getCd': return json(discOf(path.id, named.has(path.id)))
         case 'getMySettings': return json({ values: { quality: 'auto', insertEffect: true, insertSound: false, ...settings.get(person) } })
+        case 'saveCdPosition': return send(204, 'text/plain', '')
         case 'putMySettings': settings.set(person, { ...settings.get(person), ...b.values }); return json({ values: settings.get(person) })
         case 'cdGraphics': return json({ from: 0, sectors: 0, data: '' })
         case 'cdCompressed': return json({ title: 'This disc has no compressed audio', status: 404, code: 'WM3001' }, 404)
