@@ -26,7 +26,7 @@ How WittyCD is built, and why.
 
 ## What it uses from the SDK
 
-The module is built on the SDK at `757b9e3`: `witty` in `Cargo.toml` and the action in `clean-install.yml` are pinned there. The CI, release and withdraw workflows are the SDK's shared ones on `testing`, as `witty workflows` writes them. Rust is 1.100.1 (`rust-toolchain.toml`, `rust-version`).
+The module is built on the SDK at `e48d1cde`: `witty` in `Cargo.toml` and the action in `clean-install.yml` are pinned there. The CI, release and withdraw workflows are the SDK's shared ones on `testing`, as `witty workflows` writes them. Rust is 1.100.1 (`rust-toolchain.toml`, `rust-version`).
 
 - **transcode `route`, `file` and `output`**:
   - The compressed (AAC) stream is `route {operationId: "cdStream"}` with profile `audio-hls`.

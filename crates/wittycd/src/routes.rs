@@ -762,7 +762,7 @@ pub fn own_names(it: &Item, d: &Disc) -> ItemPatch {
     ] {
         f.insert(format!("{MODULE}.{k}"), v);
     }
-    ItemPatch { title: Some(title), year: None, fields: f }
+    ItemPatch { title: Some(title), year: None, fields: f, kind: None }
 }
 
 /// A release's names for a disc.
@@ -780,7 +780,7 @@ pub fn release_names(m: &Match) -> ItemPatch {
     ] {
         f.insert(format!("{MODULE}.{k}"), v);
     }
-    ItemPatch { title: Some(m.title.clone()), year: Some(m.year()).filter(|y| *y > 0), fields: f }
+    ItemPatch { title: Some(m.title.clone()), year: Some(m.year()).filter(|y| *y > 0), fields: f, kind: None }
 }
 
 /// Album and artist from where a disc is kept, for a disc that says nothing about itself: the
