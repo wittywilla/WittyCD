@@ -7,7 +7,7 @@ What changed in WittyCD, newest first. What changed before it had a repository o
 
 ### What's new
 
-- On WittyDisc 9411616: the disc engine's errors are standard Rust errors (a kind, and the cause behind each), and ISO data tracks read Joliet and Rock Ridge names.
+- On WittyDisc 001d2d4: the disc engine's errors are standard Rust errors (a kind, and the cause behind each), and ISO data tracks read Joliet and Rock Ridge names.
 - **A scan finds each disc's album by itself**, by its table of contents alone, unless an administrator turns "Find each disc's album online" off. A disc that could be several albums keeps its own names until somebody chooses, and names already found or chosen are never replaced. A server with no internet asks once, not for every disc.
 - **Discs open on the new server**, which keeps its own kind for an item a module claims.
 - **Discs have covers**, in the library and in the CD player: the picture beside the disc (named after it, or cover, folder or front), else the cover of the album it was found to be. A picture an administrator chose always stays.
@@ -40,7 +40,7 @@ What changed in WittyCD, newest first. What changed before it had a repository o
 - `wittycd info` and `check` take `--json` (was `-json`), have `--help`, and write serde_json's pretty JSON.
 - Release builds are optimised for speed (opt-level 3). Album lookups use TLS with aws-lc-rs and post-quantum key exchange.
 - Tests: `cargo test --workspace` and `npm test`; every parity row names its test (docs/port-notes/module.md). The design is in docs/DESIGN.md.
-- On the final 0.10 SDK (WittyModule 86125d3): a person is known by a text id, and the settings page names each sound quality. CI, releases and withdrawing a version are the SDK's shared workflows, which follow its 0.10 line.
+- On the final 0.10 SDK (WittyModule 1a48f7a): a person is known by a text id, and the settings page names each sound quality. CI, releases and withdrawing a version are the SDK's shared workflows, on its `testing` branch.
 
 ## 0.4.0
 

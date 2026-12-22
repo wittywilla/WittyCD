@@ -46,7 +46,7 @@ proves it, are in [port-notes/module.md](port-notes/module.md).
 
 ## What it uses from the SDK
 
-The module is built on the SDK at `86125d3`: `witty` in `Cargo.toml` and the action in `clean-install.yml` are pinned there. The CI, release and withdraw workflows are the SDK's shared ones on `sdk/witty-0.10`, as `witty workflows` writes them. Rust is 1.96 (`rust-toolchain.toml`, `rust-version`).
+The module is built on the SDK at `1a48f7a`: `witty` in `Cargo.toml` and the action in `clean-install.yml` are pinned there. The CI, release and withdraw workflows are the SDK's shared ones on `testing`, as `witty workflows` writes them. Rust is 1.96 (`rust-toolchain.toml`, `rust-version`).
 
 - **transcode `route`, `file` and `output`**:
   - The compressed (AAC) stream is `route {operationId: "cdStream"}` with profile `audio-hls`.
