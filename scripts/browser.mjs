@@ -38,7 +38,7 @@ if (!chrome) {
   console.log('Chrome is missing, so the page was not tried in a browser. Set CHROME to its program.')
   process.exit(0)
 }
-assert(existsSync(join(module, 'web/dist/player/index.html')), 'build the view first: npm run build')
+assert(existsSync(join(module, 'web/built/player/index.html')), 'build the view first: npm run build')
 
 // Put in every frame before its own scripts. Every media element is muted before it may play, and the
 // view gets a stand-in for the SDK's witty.media, which the bridge doesn't have yet: it asks the host

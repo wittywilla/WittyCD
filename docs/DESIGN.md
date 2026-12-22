@@ -7,7 +7,7 @@ How WittyCD is built, and why.
 - **The engine, `witty-disc-image` in WittyDisc** (shared with the DVD and Blu-ray modules and WittyMediaPlayer): disc images (cue, toc, ccd, nrg, chd, mds and raw), CD-TEXT, disc ids, gapless streams as WAV, samples or FLAC, CD+G, the whole-disc check, and data tracks' user data. Pure Rust, `unsafe_code = "forbid"`, no network, and it reads files only through `fs::Fs`. Its tests are in WittyDisc's `crates/witty-disc-image/src/tests/`; WittyCD opens discs with `Disc::open_audio`.
 - **`crates/wittycd`, the module and the command-line tool in one binary**: `wittycd info|check` is the tool; with no arguments it is the module that a host starts. It holds the routes (`api.json`), the scan's identify and describe, the administrator's check of open discs, and the matches source of `screens.json`.
 - **`crates/wittycd-lookup`, which album a disc is**, for any program: MusicBrainz, the Cover Art Archive and the databases of other people's copies.
-- **The player, `views.player`**: the TypeScript page in `src/`, built by `scripts/build.mjs` into `web/dist/player`. It talks only to the bridge (`src/host.ts`). `screens.json` has a page `wittycd-player` as the fallback for apps that draw no views, and the page `wittycd-identify` ("Find this album").
+- **The player, `views.player`**: the TypeScript page in `src/`, built by `scripts/build.mjs` into `web/built/player`. It talks only to the bridge (`src/host.ts`). `screens.json` has a page `wittycd-player` as the fallback for apps that draw no views, and the page `wittycd-identify` ("Find this album").
 
 ## Decisions
 

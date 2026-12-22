@@ -31,7 +31,7 @@ test('witty.json declares the view the build makes, and the page holds nothing a
   try {
     await buildViews(out)
     const v = manifest.views.player
-    assert.equal(v.root, 'web/dist/player')
+    assert.equal(v.root, 'web/built/player')
     assert.equal(v.title, views.player.title)
     assert.equal(typeof v.fallback, 'string', 'apps without web views get an SDUI page')
     assert.deepEqual(readdirSync(join(out, 'player')).sort(), ['app.css', 'app.js', 'index.html'])

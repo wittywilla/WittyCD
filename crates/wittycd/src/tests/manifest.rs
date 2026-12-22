@@ -58,7 +58,7 @@ fn integration_file() {
     let kinds = m["declares"]["mediaKinds"].as_array().unwrap();
     assert_eq!((kinds.len(), &kinds[0]["id"]), (1, &Value::from(routes::KIND)));
     let view = &m["views"]["player"];
-    assert_eq!(view["root"], "web/dist/player");
+    assert_eq!(view["root"], "web/built/player");
     assert_eq!(view["fallback"], "wittycd-player");
     // Its files are where it says.
     for f in ["routes", "settings", "description"] {

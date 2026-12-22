@@ -195,7 +195,7 @@
   },
   "views": {
     "player": {
-      "root": "web/dist/player",
+      "root": "web/built/player",
       "title": "CD player",
       "fallback": "wittycd-player",
       "features": [
