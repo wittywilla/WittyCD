@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WittyCD",
+  "type": "object",
+  "properties": {
+    "findAlbums": {
+      "type": "boolean",
+      "title": "Find each disc's album online",
+      "description": "When a library is scanned, asks MusicBrainz which album a disc is. Only the disc's table of contents is sent: no names and no audio. An administrator can always look a disc up by hand.",
+      "default": true
+    },
+    "quality": {
+      "type": "string",
+      "title": "Sound quality",
+      "description": "Automatic is lossless, and compressed when the connection struggles. Always compressed saves data, where the server can make it.",
+      "enum": ["auto", "lossless", "compressed"],
+      "x-witty-enum-labels": { "auto": "Automatic", "lossless": "Always lossless", "compressed": "Always compressed" },
+      "default": "auto",
+      "x-witty-scope": "person"
+    },
+    "insertEffect": {
+      "type": "boolean",
+      "title": "The disc goes in with an animation",
+      "default": true,
+      "x-witty-scope": "person"
+    },
+    "insertSound": {
+      "type": "boolean",
+      "title": "And with the drive's sound",
+      "default": true,
+      "x-witty-scope": "person"
+    }
+  },
+  "additionalProperties": false
+}

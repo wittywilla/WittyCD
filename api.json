@@ -1,0 +1,1055 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "WittyCD",
+    "version": "1.0.0",
+    "description": "Audio CD images as discs: the disc, its stream and pictures for the CD player view, and which album it is."
+  },
+  "paths": {
+    "/cds/{id}": {
+      "get": {
+        "operationId": "getCd",
+        "summary": "The disc, for a player: its facts, its table of contents, its tracks and the formats it offers.",
+        "x-witty-auth": "user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The disc's item.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CdDisc"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/cds/{item}/stream": {
+      "get": {
+        "operationId": "cdStream",
+        "summary": "The disc's audio as one gapless stream: the whole disc, or tracks in a chosen order, any number of times.",
+        "description": "The player's stream operation, and extends.players' stream: the app's own player asks for it with the item alone, and gets WAV. WAV and PCM (little-endian 16-bit stereo at 44.1 kHz) answer byte ranges; FLAC is made from the start sample on, with no ranges. At most 16 FLAC streams at once; more are answered 503 with Retry-After.",
+        "x-witty-auth": "user",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "description": "The disc's item. The app's own player fills it (extends.players' stream).",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "tracks",
+            "in": "query",
+            "required": false,
+            "description": "Track numbers in the order to play, separated by commas. The whole disc as laid out when left out.",
+            "schema": {
+              "type": "string",
+              "maxLength": 400
+            }
+          },
+          {
+            "name": "loops",
+            "in": "query",
+            "required": false,
+            "description": "How many times round, 1 to 64.",
+            "schema": {
+              "type": "string",
+              "maxLength": 4
+            }
+          },
+          {
+            "name": "deemphasis",
+            "in": "query",
+            "required": false,
+            "description": "0 leaves pre-emphasis as it is; it is corrected otherwise.",
+            "schema": {
+              "type": "string",
+              "maxLength": 1
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "description": "flac, wav (the default: what the app’s own player gets) or pcm.",
+            "schema": {
+              "type": "string",
+              "maxLength": 8
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "description": "The sample to start at.",
+            "schema": {
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stream. A WAV or plain samples answer byte ranges (Range, with 206 and Content-Range); FLAC starts from the start sample, with no ranges.",
+            "content": {
+              "audio/flac": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/wav": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "416": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-witty-media": true
+      }
+    },
+    "/cds/{id}/compressed": {
+      "post": {
+        "operationId": "cdCompressed",
+        "summary": "A compressed (AAC) stream of the disc, which the server makes from cdStream, for a slow connection.",
+        "x-witty-auth": "user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The disc's item.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompressedRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Address"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "502": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/cds/{id}/graphics": {
+      "get": {
+        "operationId": "cdGraphics",
+        "summary": "CD+G pictures: the subcode packets of a run of sectors, 96 bytes a sector.",
+        "x-witty-auth": "user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The disc's item.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "The first sector.",
+            "schema": {
+              "type": "string",
+              "maxLength": 10
+            }
+          },
+          {
+            "name": "sectors",
+            "in": "query",
+            "required": false,
+            "description": "How many, 1 to 45000 (7500 when left out).",
+            "schema": {
+              "type": "string",
+              "maxLength": 6
+            }
+          },
+          {
+            "name": "encoding",
+            "in": "query",
+            "required": false,
+            "description": "base64 answers JSON with the packets in base64, for a view.",
+            "schema": {
+              "type": "string",
+              "maxLength": 8
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The packets, base64 in JSON (encoding=base64). Without it the route sends them raw, which the API document can't describe yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Graphics"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/cds/{id}/matches": {
+      "get": {
+        "operationId": "cdMatches",
+        "summary": "The albums MusicBrainz knows this disc could be, the likeliest first. Only the disc's table of contents is sent.",
+        "x-witty-auth": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The disc's item.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Matches"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "502": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-witty-limits": {
+          "time": "45s"
+        }
+      }
+    },
+    "/cds/{id}/identify": {
+      "post": {
+        "operationId": "identifyCd",
+        "summary": "Use a release's names for this disc; an empty releaseId goes back to the disc's own names.",
+        "description": "The body is at most 4 KB.",
+        "x-witty-auth": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The disc's item.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentifyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CdDisc"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "502": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-witty-limits": {
+          "time": "45s",
+          "body": "4KB"
+        }
+      }
+    },
+    "/cds/{id}/cover": {
+      "get": {
+        "operationId": "cdCover",
+        "summary": "A release's front cover: the one the disc's names came from, for whoever may see the disc, or any release's for an administrator choosing between matches.",
+        "x-witty-auth": "user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The disc's item.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "required": true,
+            "description": "The MusicBrainz release.",
+            "schema": {
+              "type": "string",
+              "maxLength": 36
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-witty-media": true
+      }
+    },
+    "/cds/{id}/check": {
+      "post": {
+        "operationId": "checkCd",
+        "summary": "Check this disc: read every audio sector and say what is wrong with it.",
+        "x-witty-auth": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The disc's item.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Diagnosis"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/preferences/me": {
+      "get": {
+        "operationId": "getMySettings",
+        "summary": "What this person has set for the player, with the defaults.",
+        "x-witty-auth": "user",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MySettings"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "put": {
+        "operationId": "putMySettings",
+        "summary": "Sets this person's player settings.",
+        "x-witty-auth": "user",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MySettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "Problem": {
+        "description": "What went wrong.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Problem": {
+        "type": "object",
+        "required": [
+          "title",
+          "status",
+          "code"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "fix": {
+            "type": "string"
+          }
+        }
+      },
+      "Index": {
+        "type": "object",
+        "required": [
+          "number",
+          "lba"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "lba": {
+            "type": "integer"
+          }
+        }
+      },
+      "Warning": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Track": {
+        "type": "object",
+        "required": [
+          "number",
+          "itemId",
+          "title",
+          "audio",
+          "pregap",
+          "start",
+          "end",
+          "indexes",
+          "preEmphasis"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "itemId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string"
+          },
+          "audio": {
+            "type": "boolean"
+          },
+          "pregap": {
+            "type": "integer"
+          },
+          "start": {
+            "type": "integer"
+          },
+          "end": {
+            "type": "integer"
+          },
+          "indexes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Index"
+            }
+          },
+          "preEmphasis": {
+            "type": "boolean"
+          },
+          "isrc": {
+            "type": "string"
+          }
+        }
+      },
+      "CdDisc": {
+        "type": "object",
+        "required": [
+          "id",
+          "libraryId",
+          "title",
+          "artist",
+          "poster",
+          "format",
+          "discId",
+          "toc",
+          "sizeBytes",
+          "sessions",
+          "samples",
+          "durationSec",
+          "positionSec",
+          "tracks",
+          "hiddenTrack",
+          "hasGraphics",
+          "warnings",
+          "formats",
+          "suggested",
+          "insertEffect",
+          "insertSound"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "libraryId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "description": "Left out when the album's year isn't known."
+          },
+          "poster": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "discId": {
+            "type": "string"
+          },
+          "cddbId": {
+            "type": "string"
+          },
+          "toc": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer"
+          },
+          "sessions": {
+            "type": "integer"
+          },
+          "samples": {
+            "type": "integer"
+          },
+          "durationSec": {
+            "type": "number"
+          },
+          "positionSec": {
+            "type": "number"
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Track"
+            }
+          },
+          "hiddenTrack": {
+            "type": "boolean"
+          },
+          "hasGraphics": {
+            "type": "boolean"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Warning"
+            }
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "flac",
+                "wav",
+                "pcm",
+                "aac"
+              ]
+            }
+          },
+          "suggested": {
+            "type": "string"
+          },
+          "lookup": {
+            "type": "string"
+          },
+          "matches": {
+            "type": "integer"
+          },
+          "source": {
+            "type": "string"
+          },
+          "releaseId": {
+            "type": "string"
+          },
+          "hasCover": {
+            "type": "boolean",
+            "description": "The release in use has a front cover, which cdCover gives."
+          },
+          "attribution": {
+            "type": "string"
+          },
+          "insertEffect": {
+            "type": "boolean"
+          },
+          "insertSound": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Address": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "session": {
+            "type": "string"
+          }
+        }
+      },
+      "CompressedRequest": {
+        "type": "object",
+        "properties": {
+          "tracks": {
+            "type": "array",
+            "maxItems": 99,
+            "items": {
+              "type": "integer"
+            }
+          },
+          "loops": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "deemphasis": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Graphics": {
+        "type": "object",
+        "required": [
+          "from",
+          "sectors",
+          "data"
+        ],
+        "properties": {
+          "from": {
+            "type": "integer"
+          },
+          "sectors": {
+            "type": "integer"
+          },
+          "data": {
+            "type": "string",
+            "description": "The packets, base64."
+          }
+        }
+      },
+      "TrackName": {
+        "type": "object",
+        "required": [
+          "number",
+          "title"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string"
+          }
+        }
+      },
+      "Match": {
+        "type": "object",
+        "required": [
+          "releaseId",
+          "title",
+          "artist",
+          "disc",
+          "discs",
+          "exact",
+          "hasCover",
+          "tracks",
+          "url"
+        ],
+        "properties": {
+          "releaseId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "disc": {
+            "type": "integer"
+          },
+          "discs": {
+            "type": "integer"
+          },
+          "exact": {
+            "type": "boolean"
+          },
+          "hasCover": {
+            "type": "boolean"
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackName"
+            }
+          },
+          "group": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "Matches": {
+        "type": "object",
+        "required": [
+          "itemId",
+          "discId",
+          "matches",
+          "sameAlbum",
+          "attribution"
+        ],
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "discId": {
+            "type": "string"
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Match"
+            }
+          },
+          "sameAlbum": {
+            "type": "boolean",
+            "description": "Every match names one album with the same tracks, so any will do without asking anyone."
+          },
+          "attribution": {
+            "type": "string"
+          }
+        }
+      },
+      "Diagnosis": {
+        "type": "object",
+        "required": [
+          "label",
+          "ok",
+          "summary",
+          "findings",
+          "report"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "severity",
+                "title",
+                "what"
+              ],
+              "properties": {
+                "severity": {
+                  "enum": [
+                    "ok",
+                    "info",
+                    "problem"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "what": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "report": {
+            "type": "object"
+          }
+        }
+      },
+      "MySettings": {
+        "type": "object",
+        "required": [
+          "values"
+        ],
+        "properties": {
+          "values": {
+            "type": "object",
+            "properties": {
+              "quality": {
+                "enum": [
+                  "auto",
+                  "lossless",
+                  "compressed"
+                ]
+              },
+              "insertEffect": {
+                "type": "boolean"
+              },
+              "insertSound": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "IdentifyRequest": {
+        "type": "object",
+        "required": [
+          "releaseId"
+        ],
+        "properties": {
+          "releaseId": {
+            "type": "string",
+            "maxLength": 36
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}
