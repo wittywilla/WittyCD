@@ -111,16 +111,23 @@ async fn identify_goes_back_to_the_discs_own_names() {
     assert_eq!(p.status, 502, "{p:?}");
 }
 
-/// A disc is known by its files: the host keeps its own kind ("movie") for an item the module claimed.
+/// A disc is known by its module and that module's word: the host keeps its own kind ("movie") for an item the
+/// module claimed. Another module's item is none, whatever it is called and whatever its files.
 #[tokio::test]
-async fn a_disc_is_known_by_its_files() {
+async fn a_disc_is_known_by_its_module() {
     let s = Fake::with_disc(1, true);
-    let it = routes::cd_item(&s, DISC).await.unwrap();
-    assert_eq!(it.kind, "movie");
-    for f in &mut s.items.lock().unwrap().get_mut(DISC).unwrap().files {
-        f.name = "Film.mkv".into();
+    let say = |module: Option<&str>, word: Option<&str>| {
+        let mut items = s.items.lock().unwrap();
+        let it = items.get_mut(DISC).unwrap();
+        (it.module, it.module_kind) = (module.map(Into::into), word.map(Into::into));
+    };
+    assert_eq!(routes::cd_item(&s, DISC).await.unwrap().kind, "movie");
+    say(Some(routes::MODULE), None);
+    assert!(routes::cd_item(&s, DISC).await.is_ok(), "claimed before the word was kept");
+    for (module, word) in [(None, None), (Some("example"), Some("cd")), (Some(routes::MODULE), Some("game"))] {
+        say(module, word);
+        assert_eq!(problem_of(routes::cd_item(&s, DISC).await).status, 404, "{module:?} {word:?}");
     }
-    assert_eq!(problem_of(routes::cd_item(&s, DISC).await).status, 404);
 }
 
 /// A film kept as a disc image is refused when it is opened: it isn't an audio CD.
@@ -134,8 +141,15 @@ async fn a_films_disc_image_is_refused() {
     let size = film.len() as i64;
     let mem = Arc::new(super::util::Mem { files: vec![("Film.iso".into(), film)], ..Default::default() });
     let files = vec![witty::host::ItemFile { name: "Film.iso".into(), path: "Film.iso".into(), size, ..Default::default() }];
-    let it =
-        witty::host::Item { id: DISC.into(), library: "1".into(), kind: "movie".into(), title: "Film".into(), files, ..Default::default() };
+    let it = witty::host::Item {
+        id: DISC.into(),
+        library: "1".into(),
+        kind: "movie".into(),
+        module: Some(routes::MODULE.into()),
+        title: "Film".into(),
+        files,
+        ..Default::default()
+    };
     let s = Fake::with_item(1, true, (it, mem));
     assert_eq!(problem_of(do_get(&s, &st, DISC).await).status, 422);
     assert_eq!(problem_of(do_matches(&s, &st, DISC).await).status, 422);
@@ -384,7 +398,7 @@ async fn the_disc_for_a_player() {
     assert_eq!(v.tracks[1].title, "Two");
     assert!(v.insert_effect && v.insert_sound);
     // Another kind of item is not a disc.
-    s.items.lock().unwrap().get_mut(DISC).unwrap().kind = "movie".into();
+    s.items.lock().unwrap().get_mut(DISC).unwrap().module = None;
     assert_eq!(problem_of(do_get(&s, &st, DISC).await).status, 404);
 }
 
@@ -429,8 +443,7 @@ async fn a_disc_carries_on_where_the_person_left_it() {
     for sec in [-1.0, f64::NAN, f64::INFINITY] {
         assert_eq!(problem_of(do_position(&s, DISC, &at(sec)).await).status, 400);
     }
-    s.items.lock().unwrap().get_mut(DISC).unwrap().kind = "movie".into();
-    s.items.lock().unwrap().get_mut(DISC).unwrap().files.clear();
+    s.items.lock().unwrap().get_mut(DISC).unwrap().module = None;
     assert_eq!(problem_of(do_position(&s, DISC, &at(1.0)).await).status, 404);
 }
 
