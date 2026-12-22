@@ -40,7 +40,7 @@ What changed in WittyCD, newest first. What changed before it had a repository o
 - `wittycd info` and `check` take `--json` (was `-json`), have `--help`, and write serde_json's pretty JSON.
 - Release builds are optimised for speed (opt-level 3). Album lookups use TLS with aws-lc-rs and post-quantum key exchange.
 - Tests: `cargo test --workspace` and `npm test`; every parity row names its test (docs/port-notes/module.md). The design is in docs/DESIGN.md.
-- On the final 0.10 SDK (WittyModule 1a48f7a): a person is known by a text id, and the settings page names each sound quality. CI, releases and withdrawing a version are the SDK's shared workflows, which follow its 0.10 line.
+- On the final 0.10 SDK (WittyModule 1a48f7a): a person is known by a text id, and the settings page names each sound quality. CI, releases and withdrawing a version are the SDK's shared workflows, on its `testing` branch.
 
 ## 0.4.0
 
