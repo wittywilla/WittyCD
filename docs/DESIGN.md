@@ -52,5 +52,4 @@ The module is built on the SDK at `1a48f7a`: `witty` in `Cargo.toml` and the act
 
 ## Open
 
-- **For the second SDK pin:** when `Item` has its module and kind, `cd_item` in `routes.rs` asks those instead.
 - **The visualizer and "Play on another device"** are not in the module's own page. They wait for the app's own player (the SDK's `stream` and `witty.media` above), which a view's frame can't reach. The owner wants no feature missing, so they stay open until that player has them.

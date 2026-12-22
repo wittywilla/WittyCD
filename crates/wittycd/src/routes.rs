@@ -119,9 +119,9 @@ pub async fn cd_item<S: Server>(s: &S, id: &str) -> Result<Item, Problem> {
         return Err(problem(404, "no such disc"));
     }
     let it = s.item(id).await?;
-    // The host keeps a kind of its own for a claimed item ("movie") and doesn't say which module
-    // claimed it, so the files tell; opening the disc then judges it by what it holds.
-    if it.kind != KIND && !it.files.iter().any(|f| crate::scan::is_image(&f.name)) {
+    // The host keeps a kind of its own for a claimed item ("movie"), and says which module claimed it and that
+    // module's own word for it. A disc of an older scan has no word yet; WittyCD claims nothing but audio CDs.
+    if it.module.as_deref() != Some(MODULE) || it.module_kind.as_deref().is_some_and(|k| k != KIND) {
         return Err(problem(404, "no such disc"));
     }
     Ok(it)
