@@ -2452,7 +2452,7 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 [[package]]
 name = "witty"
 version = "0.10.0-alpha"
-source = "git+https://github.com/wittywilla/WittyModule?rev=86125d3c35e99d0511fd0cd207973772d66d908d#86125d3c35e99d0511fd0cd207973772d66d908d"
+source = "git+https://github.com/wittywilla/WittyModule?rev=1a48f7a96185fcec5dd194e1b4852981763abf12#1a48f7a96185fcec5dd194e1b4852981763abf12"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -2472,7 +2472,7 @@ dependencies = [
 [[package]]
 name = "witty-api"
 version = "0.10.0-alpha"
-source = "git+https://github.com/wittywilla/WittyModule?rev=86125d3c35e99d0511fd0cd207973772d66d908d#86125d3c35e99d0511fd0cd207973772d66d908d"
+source = "git+https://github.com/wittywilla/WittyModule?rev=1a48f7a96185fcec5dd194e1b4852981763abf12#1a48f7a96185fcec5dd194e1b4852981763abf12"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -2490,7 +2490,7 @@ dependencies = [
 [[package]]
 name = "witty-credits"
 version = "0.10.0-alpha"
-source = "git+https://github.com/wittywilla/WittyModule?rev=86125d3c35e99d0511fd0cd207973772d66d908d#86125d3c35e99d0511fd0cd207973772d66d908d"
+source = "git+https://github.com/wittywilla/WittyModule?rev=1a48f7a96185fcec5dd194e1b4852981763abf12#1a48f7a96185fcec5dd194e1b4852981763abf12"
 dependencies = [
  "serde",
  "serde_json",
@@ -2499,7 +2499,7 @@ dependencies = [
 [[package]]
 name = "witty-diag"
 version = "0.10.0-alpha"
-source = "git+https://github.com/wittywilla/WittyModule?rev=86125d3c35e99d0511fd0cd207973772d66d908d#86125d3c35e99d0511fd0cd207973772d66d908d"
+source = "git+https://github.com/wittywilla/WittyModule?rev=1a48f7a96185fcec5dd194e1b4852981763abf12#1a48f7a96185fcec5dd194e1b4852981763abf12"
 dependencies = [
  "serde",
  "serde_json",
@@ -2508,7 +2508,7 @@ dependencies = [
 [[package]]
 name = "witty-disc-check"
 version = "0.5.0"
-source = "git+https://github.com/wittywilla/WittyDisc?rev=9411616960bed673233f7e96aff5dd762c0e445e#9411616960bed673233f7e96aff5dd762c0e445e"
+source = "git+https://github.com/wittywilla/WittyDisc?rev=001d2d4676b79c88a46f2790e15034c37a06f80a#001d2d4676b79c88a46f2790e15034c37a06f80a"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -2522,7 +2522,7 @@ dependencies = [
 [[package]]
 name = "witty-disc-fs"
 version = "0.5.0"
-source = "git+https://github.com/wittywilla/WittyDisc?rev=9411616960bed673233f7e96aff5dd762c0e445e#9411616960bed673233f7e96aff5dd762c0e445e"
+source = "git+https://github.com/wittywilla/WittyDisc?rev=001d2d4676b79c88a46f2790e15034c37a06f80a#001d2d4676b79c88a46f2790e15034c37a06f80a"
 dependencies = [
  "witty-isofs",
 ]
@@ -2530,7 +2530,7 @@ dependencies = [
 [[package]]
 name = "witty-disc-image"
 version = "0.5.0"
-source = "git+https://github.com/wittywilla/WittyDisc?rev=9411616960bed673233f7e96aff5dd762c0e445e#9411616960bed673233f7e96aff5dd762c0e445e"
+source = "git+https://github.com/wittywilla/WittyDisc?rev=001d2d4676b79c88a46f2790e15034c37a06f80a#001d2d4676b79c88a46f2790e15034c37a06f80a"
 dependencies = [
  "base64 0.22.1",
  "miniz_oxide 0.8.9",
@@ -2541,7 +2541,7 @@ dependencies = [
 [[package]]
 name = "witty-disc-session"
 version = "0.5.0"
-source = "git+https://github.com/wittywilla/WittyDisc?rev=9411616960bed673233f7e96aff5dd762c0e445e#9411616960bed673233f7e96aff5dd762c0e445e"
+source = "git+https://github.com/wittywilla/WittyDisc?rev=001d2d4676b79c88a46f2790e15034c37a06f80a#001d2d4676b79c88a46f2790e15034c37a06f80a"
 dependencies = [
  "serde",
  "serde_json",
@@ -2552,7 +2552,7 @@ dependencies = [
 [[package]]
 name = "witty-doc"
 version = "0.10.0-alpha"
-source = "git+https://github.com/wittywilla/WittyModule?rev=86125d3c35e99d0511fd0cd207973772d66d908d#86125d3c35e99d0511fd0cd207973772d66d908d"
+source = "git+https://github.com/wittywilla/WittyModule?rev=1a48f7a96185fcec5dd194e1b4852981763abf12#1a48f7a96185fcec5dd194e1b4852981763abf12"
 dependencies = [
  "serde_json",
 ]
@@ -2560,7 +2560,7 @@ dependencies = [
 [[package]]
 name = "witty-host"
 version = "0.10.0-alpha"
-source = "git+https://github.com/wittywilla/WittyModule?rev=86125d3c35e99d0511fd0cd207973772d66d908d#86125d3c35e99d0511fd0cd207973772d66d908d"
+source = "git+https://github.com/wittywilla/WittyModule?rev=1a48f7a96185fcec5dd194e1b4852981763abf12#1a48f7a96185fcec5dd194e1b4852981763abf12"
 dependencies = [
  "axum",
  "crc32fast",
@@ -2588,7 +2588,7 @@ dependencies = [
 [[package]]
 name = "witty-hostkit"
 version = "0.10.0-alpha"
-source = "git+https://github.com/wittywilla/WittyModule?rev=86125d3c35e99d0511fd0cd207973772d66d908d#86125d3c35e99d0511fd0cd207973772d66d908d"
+source = "git+https://github.com/wittywilla/WittyModule?rev=1a48f7a96185fcec5dd194e1b4852981763abf12#1a48f7a96185fcec5dd194e1b4852981763abf12"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -2602,7 +2602,6 @@ dependencies = [
  "jiff",
  "libproc",
  "rustix",
- "semver",
  "serde",
  "serde_json",
  "sha2",
@@ -2615,6 +2614,7 @@ dependencies = [
  "witty-diag",
  "witty-doc",
  "witty-manifest",
+ "witty-sandbox",
  "witty-schemas",
  "zip",
 ]
@@ -2622,7 +2622,7 @@ dependencies = [
 [[package]]
 name = "witty-isofs"
 version = "0.5.0"
-source = "git+https://github.com/wittywilla/WittyDisc?rev=9411616960bed673233f7e96aff5dd762c0e445e#9411616960bed673233f7e96aff5dd762c0e445e"
+source = "git+https://github.com/wittywilla/WittyDisc?rev=001d2d4676b79c88a46f2790e15034c37a06f80a#001d2d4676b79c88a46f2790e15034c37a06f80a"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -2631,7 +2631,7 @@ dependencies = [
 [[package]]
 name = "witty-manifest"
 version = "0.10.0-alpha"
-source = "git+https://github.com/wittywilla/WittyModule?rev=86125d3c35e99d0511fd0cd207973772d66d908d#86125d3c35e99d0511fd0cd207973772d66d908d"
+source = "git+https://github.com/wittywilla/WittyModule?rev=1a48f7a96185fcec5dd194e1b4852981763abf12#1a48f7a96185fcec5dd194e1b4852981763abf12"
 dependencies = [
  "regex-lite",
  "semver",
@@ -2644,9 +2644,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "witty-sandbox"
+version = "0.10.0-alpha"
+source = "git+https://github.com/wittywilla/WittyModule?rev=1a48f7a96185fcec5dd194e1b4852981763abf12#1a48f7a96185fcec5dd194e1b4852981763abf12"
+dependencies = [
+ "tokio",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "witty-schemas"
 version = "0.10.0-alpha"
-source = "git+https://github.com/wittywilla/WittyModule?rev=86125d3c35e99d0511fd0cd207973772d66d908d#86125d3c35e99d0511fd0cd207973772d66d908d"
+source = "git+https://github.com/wittywilla/WittyModule?rev=1a48f7a96185fcec5dd194e1b4852981763abf12#1a48f7a96185fcec5dd194e1b4852981763abf12"
 dependencies = [
  "regex",
  "serde_json",
@@ -2655,7 +2664,7 @@ dependencies = [
 [[package]]
 name = "witty-screens"
 version = "0.10.0-alpha"
-source = "git+https://github.com/wittywilla/WittyModule?rev=86125d3c35e99d0511fd0cd207973772d66d908d#86125d3c35e99d0511fd0cd207973772d66d908d"
+source = "git+https://github.com/wittywilla/WittyModule?rev=1a48f7a96185fcec5dd194e1b4852981763abf12#1a48f7a96185fcec5dd194e1b4852981763abf12"
 dependencies = [
  "flate2",
  "jiff",
