@@ -33,9 +33,24 @@ export type CdQuality = 'auto' | 'lossless' | 'compressed'
 
 export type Seg = { start: number; samples: number; lba: number; track: CdTrack }
 
+/** The number of the audio before track 1, as players' displays and the stream route have it. */
+export const HIDDEN = 0
+
+/** The audio before track 1's index 1 as a track of its own, on a disc that has some there. */
+export function hiddenTrack(disc: CdDisc): CdTrack | null {
+  const first = disc.hiddenTrack ? disc.tracks.find((t) => t.audio) : undefined
+  if (!first || first.start <= first.pregap) return null
+  return { number: HIDDEN, title: 'Hidden track', audio: true, pregap: first.pregap, start: first.pregap, end: first.start, indexes: [], preEmphasis: first.preEmphasis }
+}
+
+/** A track that can be played, by its number; 0 is the hidden one. */
+export const audioTrack = (disc: CdDisc, n: number): CdTrack | null =>
+  n === HIDDEN ? hiddenTrack(disc) : disc.tracks.find((t) => t.number === n && t.audio) ?? null
+
 /**
- * The stream's map. With no program it is the disc as it is, pregaps and all; a program is each
- * track from its index 1 to where the next one's pregap starts. The module's stream does the same.
+ * The stream's map. With no program it is the disc as it is, pregaps and all (track 1's is the
+ * hidden track, when there is one); a program is each track from its index 1 to where the next one's
+ * pregap starts. The module's stream does the same.
  */
 export function layout(disc: CdDisc, program: number[] | null): Seg[] {
   const segs: Seg[] = []
@@ -46,11 +61,17 @@ export function layout(disc: CdDisc, program: number[] | null): Seg[] {
     at += samples
   }
   if (!program) {
-    for (const t of disc.tracks) if (t.audio) push(t.pregap, t.end - t.pregap, t)
+    const hidden = hiddenTrack(disc)
+    if (hidden) push(hidden.start, hidden.end - hidden.start, hidden)
+    for (const t of disc.tracks) {
+      if (!t.audio) continue
+      const from = hidden && t.start === hidden.end ? t.start : t.pregap
+      push(from, t.end - from, t)
+    }
     return segs
   }
   for (const n of program) {
-    const t = disc.tracks.find((x) => x.number === n && x.audio)
+    const t = audioTrack(disc, n)
     if (t) push(t.start, t.end - t.start, t)
   }
   return segs
@@ -173,7 +194,7 @@ export const displayTitle = (discTitle: string, loaded: boolean, idle: boolean, 
 
 /** What a screen reader is told when a track starts, politely. */
 export const announcement = (track: CdTrack | null, idle: boolean) =>
-  track && !idle ? `Track ${track.number}: ${track.title}${track.artist ? ` by ${track.artist}` : ''}` : ''
+  track && !idle ? `${track.number === HIDDEN ? 'Before track 1' : `Track ${track.number}`}: ${track.title}${track.artist ? ` by ${track.artist}` : ''}` : ''
 
 /** The query of the stream route for what is asked. WAV seeks by itself, so it never has start. */
 export function streamQuery(o: { format: CdFormat; tracks: number[] | null; loops: number; start: number }): Record<string, string> {
@@ -192,6 +213,12 @@ export function streamQuery(o: { format: CdFormat; tracks: number[] | null; loop
 export function discPlace(disc: CdDisc, track: CdTrack | null, trackSec: number): number {
   if (!track) return 0
   return Math.max(0, sampleOfLba(layout(disc, null), track.start) / CD_RATE + Math.max(0, trackSec))
+}
+
+/** Where a disc left at `sec` (as discPlace has it) carries on in the whole-disc stream; null to start it from its beginning. */
+export function resumeAt(segs: Seg[], sec: number): number | null {
+  const at = Math.round(sec * CD_RATE)
+  return sec > 3 && at < lengthOf(segs) ? at : null
 }
 
 /** The label of the admin's button for finding the album. */

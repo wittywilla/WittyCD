@@ -5,10 +5,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  CD_RATE, SECTOR_SAMPLES, KEYS, announcement, clock, discPlace, displayTitle, identifyLabel, keyAction, layout, lengthOf, loopsFor, nextRepeat, nextTimeMode,
-  offersCompressed, placeAt, playableFormat, programAdd, programRemove, repeatLabel, repeatText, sampleOfLba, shuffled, spoken, startOfDisc,
+  CD_RATE, HIDDEN, SECTOR_SAMPLES, KEYS, announcement, audioTrack, clock, discPlace, displayTitle, hiddenTrack, identifyLabel, keyAction, layout, lengthOf, loopsFor, nextRepeat, nextTimeMode,
+  offersCompressed, placeAt, playableFormat, programAdd, programRemove, repeatLabel, repeatText, resumeAt, sampleOfLba, shuffled, spoken, startOfDisc,
   streamQuery, timeDisplay,
 } from '../src/engine.ts'
+import { INSERT_SEC, insertSamples } from '../src/sound.ts'
 
 const track = (number, pregap, start, end, extra = {}) => ({ number, title: `Track ${number}`, audio: true, pregap, start, end, indexes: [], preEmphasis: false, ...extra })
 const disc = (extra = {}) => ({
@@ -79,6 +80,43 @@ test('a program plays the chosen tracks in order from index 1, without their pre
   assert.equal(lengthOf(whole), 3000 * SECTOR_SAMPLES)
   assert.equal(startOfDisc(d.tracks[0]), 150 * SECTOR_SAMPLES)
   assert.equal(sampleOfLba(whole, 1575), 1575 * SECTOR_SAMPLES)
+})
+
+test('audio before track 1 is track 0: listed, played, repeated and in a program like any other (CD-023, CD-036)', () => {
+  const d = disc({ hiddenTrack: true })
+  const h = hiddenTrack(d)
+  assert.deepEqual([h.number, h.start, h.end], [HIDDEN, 0, 150])
+  assert.equal(audioTrack(d, HIDDEN).title, 'Hidden track')
+  // The disc as laid out has the same samples, with track 1 from its index 1.
+  const whole = layout(d, null)
+  assert.deepEqual(whole.map((x) => [x.track.number, x.lba]), [[0, 0], [1, 150], [2, 1500]])
+  assert.equal(lengthOf(whole), lengthOf(layout(disc(), null)))
+  assert.equal(startOfDisc(d.tracks[0]), 150 * SECTOR_SAMPLES, 'the disc still starts at track 1')
+  const at = placeAt(whole, 75 * SECTOR_SAMPLES)
+  assert.deepEqual([at.track.number, at.trackSec, at.index], [0, 1, 1])
+  assert.deepEqual(layout(d, [2, HIDDEN]).map((x) => [x.track.number, x.lba, x.samples / SECTOR_SAMPLES]), [[2, 1575, 1425], [0, 0, 150]])
+  assert.equal(announcement(h, false), 'Before track 1: Hidden track')
+  assert.equal(discPlace(d, h, 1), 1)
+  // A disc with nothing there has none.
+  assert.equal(hiddenTrack(disc()), null)
+  assert.equal(audioTrack(disc(), HIDDEN), null)
+  assert.deepEqual(layout(disc(), [HIDDEN]), [])
+})
+
+test('a disc carries on where it was left, but not from its first seconds or past its end', () => {
+  const whole = layout(disc(), null)
+  assert.equal(resumeAt(whole, 0), null)
+  assert.equal(resumeAt(whole, 3), null)
+  assert.equal(resumeAt(whole, 10), 10 * CD_RATE)
+  assert.equal(resumeAt(whole, 40), null, 'the disc is 40 seconds long')
+  assert.equal(resumeAt([], 10), null)
+})
+
+test('the sound of a disc going in is short and never too loud (CD-048)', () => {
+  const s = insertSamples(8000, () => 0.9)
+  assert.equal(s.length, Math.round(8000 * INSERT_SEC))
+  assert.ok(s.every((v) => v >= -1 && v <= 1) && s.some((v) => Math.abs(v) > 0.05))
+  assert.ok(Math.abs(s[s.length - 1]) < 0.05, 'it ends quietly, without a click')
 })
 
 test('where a sample is: the track, the pregap below zero, the index, and the loops (CD-043, CD-044)', () => {

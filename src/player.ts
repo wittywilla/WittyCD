@@ -9,12 +9,12 @@
 // disc to the app's own player (through host.ts), which plays cdStream through extends.players' stream,
 // so nothing here needs to outlive the page.
 //
-// Progress: the old web app saved the place on the disc every 14 seconds and forgot it on Stop. The
-// Host API has no call for a person's progress, so the view can't, and the disc starts at its
-// beginning (or at positionSec, should the module ever send one).
+// Progress: the place on the disc is saved every 14 seconds while it plays, on a pause and when the
+// view is left, and forgotten on Stop, on eject and at the end, so the disc carries on from there
+// next time (positionSec).
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import {
-  CD_RATE, SECTOR_SAMPLES, SECTORS_PER_SEC, layout, lengthOf, loopsFor, placeAt, playableFormat, sampleOfLba, shuffled, startOfDisc, streamQuery,
+  CD_RATE, HIDDEN, SECTOR_SAMPLES, SECTORS_PER_SEC, audioTrack, discPlace, hiddenTrack, layout, lengthOf, loopsFor, placeAt, playableFormat, resumeAt, sampleOfLba, shuffled, startOfDisc, streamQuery,
   type CdDisc, type CdFormat, type CdQuality, type CdRepeat, type CdTrack, type Seg,
 } from './engine.ts'
 import type { Host } from './host.ts'
@@ -40,7 +40,6 @@ export type CdActions = {
   seekInTrack: (sec: number) => void
   nudge: (sec: number) => void
   goTrack: (n: number, play?: boolean) => void
-  goHidden: () => void
   setRepeat: (r: CdRepeat) => void
   setShuffle: (on: boolean) => void
   setProgram: (p: number[] | null) => void
@@ -50,6 +49,8 @@ export type CdActions = {
 
 /** How long a media address is used before a new one is asked for: they last about ten minutes. */
 const URL_LIFE = 9 * 60 * 1000
+/** How often the place on the disc is saved while it plays. */
+const SAVE_EVERY = 14 * 1000
 
 export const canHls = (a: HTMLAudioElement | null) => !!a && a.canPlayType('application/vnd.apple.mpegurl') !== ''
 
@@ -83,7 +84,28 @@ export function useCdEngine(host: Host, audio: RefObject<HTMLAudioElement | null
     srcKey: '',
     urls: new Map<string, { url: string; at: number }>(),
     gen: 0,
+    // When the place was last saved, and what it was.
+    savedAt: 0,
+    saved: -1,
   })
+
+  // Keeps the place on the disc for the person; 0 forgets it. A place that can't be kept is no
+  // reason to stop the music.
+  const save = (sec: number, done?: boolean) => {
+    const s = e.current
+    if (!s.disc) return
+    const at = Math.round(sec)
+    s.savedAt = performance.now()
+    if (at === s.saved && !done) return
+    s.saved = at
+    host.savePosition(s.disc.id, at, done).catch(() => {})
+  }
+  const savePlace = () => {
+    const s = e.current
+    // An element that has just let its stream go has no place to tell.
+    const at = s.disc && !s.stopped && audio.current?.readyState ? placeAt(s.segs, sample()) : null
+    if (s.disc && at) save(discPlace(s.disc, at.track, at.trackSec))
+  }
 
   const sample = () => {
     const a = audio.current
@@ -103,7 +125,7 @@ export function useCdEngine(host: Host, audio: RefObject<HTMLAudioElement | null
     const at = placeAt(s.segs, sample())
     let trackSec = 0, discSec = 0, index = 1
     if (at) {
-      if (s.current !== at.track) s.current = at.track
+      s.current = at.track
       trackSec = at.trackSec; discSec = at.discSec; index = at.index
       s.index = index
       if (s.pendingSec != null) trackSec = s.pendingSec
@@ -248,22 +270,24 @@ export function useCdEngine(host: Host, audio: RefObject<HTMLAudioElement | null
       s.segs = layout(disc, null)
       s.current = null
       s.stalls = []
+      s.saved = -1
       const first = disc.tracks.find((t) => t.audio)
-      let at = first ? startOfDisc(first) : 0
+      const resume = opts.track == null ? resumeAt(s.segs, disc.positionSec) : null
+      let at = resume ?? (first ? startOfDisc(first) : 0)
       if (opts.track != null) {
-        const t = disc.tracks.find((x) => x.number === opts.track && x.audio)
+        const t = audioTrack(disc, opts.track)
         if (t) at = sampleOfLba(s.segs, t.start)
-      } else if (disc.positionSec > 3) {
-        at = sampleOfLba(s.segs, Math.floor(disc.positionSec * SECTORS_PER_SEC))
       }
       if (a) { forget(a); a.load() }
       loadAt(at, !!opts.play)
-      if (!opts.play) { s.stopped = !(opts.track != null || disc.positionSec > 3); publish() }
+      if (!opts.play) { s.stopped = opts.track == null && resume == null; publish() }
     },
     eject() {
       const s = e.current
       const a = audio.current
+      save(0)
       s.gen++
+      s.stopped = true
       if (a) { a.pause(); forget(a); a.load() }
       s.disc = null; s.current = null; s.segs = []; s.offset = 0; s.stopped = true
       setNow(null)
@@ -282,7 +306,9 @@ export function useCdEngine(host: Host, audio: RefObject<HTMLAudioElement | null
       const s = e.current
       const a = audio.current
       if (!s.disc || !a) return
+      s.stopped = true // before the pause, which would save the place
       a.pause()
+      save(0)
       s.current = null
       s.order = s.program || (s.shuffle ? listOrder() : null)
       s.segs = layout(s.disc, streamTracks())
@@ -306,9 +332,10 @@ export function useCdEngine(host: Host, audio: RefObject<HTMLAudioElement | null
       if (!s.disc || !s.current) return
       const list = listOrder()
       const i = list.indexOf(s.current.number)
-      if (trackPosition() > 3 || (i === 0 && !s.disc.hiddenTrack)) { actions.goTrack(s.current.number); return }
-      if (i === 0) { actions.goHidden(); return } // rewinding off the start finds what is hiding there
-      actions.goTrack(list[i - 1])
+      if (trackPosition() > 3) { actions.goTrack(s.current.number); return }
+      // Rewinding off the start finds what is hiding there.
+      const before = i > 0 ? list[i - 1] : i === 0 && !s.order && hiddenTrack(s.disc) ? HIDDEN : s.current.number
+      actions.goTrack(before)
     },
     nextIndex(dir) {
       const s = e.current
@@ -319,7 +346,7 @@ export function useCdEngine(host: Host, audio: RefObject<HTMLAudioElement | null
       let pick = dir > 0 ? marks.find((m) => m > lba) : [...marks].reverse().find((m) => m < lba - SECTORS_PER_SEC)
       if (dir < 0 && pick == null) pick = t.start
       if (pick == null) return
-      const seg = s.segs.find((x) => x.track === t)
+      const seg = s.segs.find((x) => x.track.number === t.number)
       if (seg) seekStream(Math.floor(sample() / (lengthOf(s.segs) || 1)) * lengthOf(s.segs) + seg.start + (pick - seg.lba) * SECTOR_SAMPLES)
     },
     seekInTrack(sec) {
@@ -345,7 +372,7 @@ export function useCdEngine(host: Host, audio: RefObject<HTMLAudioElement | null
       const s = e.current
       const a = audio.current
       if (!s.disc || !a) return
-      const t = s.disc.tracks.find((x) => x.number === n && x.audio)
+      const t = audioTrack(s.disc, n)
       if (!t) return
       const wasPlaying = play ?? (!a.paused || s.stopped)
       if (s.repeat === 'one') {
@@ -374,13 +401,6 @@ export function useCdEngine(host: Host, audio: RefObject<HTMLAudioElement | null
       } else {
         loadAt(at, wasPlaying)
       }
-    },
-    goHidden() {
-      const s = e.current
-      if (!s.disc?.hiddenTrack) return
-      if (s.order) actions.setProgram(null)
-      const first = s.disc.tracks.find((t) => t.audio)
-      if (first) seekStream(sampleOfLba(s.segs, first.pregap))
     },
     setRepeat(r) {
       const s = e.current
@@ -434,9 +454,12 @@ export function useCdEngine(host: Host, audio: RefObject<HTMLAudioElement | null
   useEffect(() => {
     const a = audio.current
     if (!a) return
-    const onTime = () => publish(true)
-    const onPlay = () => { e.current.stopped = false; setPlaying(true); publish() }
-    const onPause = () => { setPlaying(false); publish() }
+    const onTime = () => {
+      if (!a.paused && performance.now() - e.current.savedAt > SAVE_EVERY) savePlace()
+      publish(true)
+    }
+    const onPlay = () => { e.current.stopped = false; e.current.savedAt = performance.now(); setPlaying(true); publish() }
+    const onPause = () => { savePlace(); setPlaying(false); publish() }
     const onEnded = () => {
       const s = e.current
       setPlaying(false)
@@ -457,7 +480,9 @@ export function useCdEngine(host: Host, audio: RefObject<HTMLAudioElement | null
         return
       }
       actions.stop()
+      save(0, true)
     }
+    const onLeave = () => savePlace()
     // Keeps stalling: a connection too slow for lossless. Fall back rather than stutter.
     const onWaiting = () => {
       const s = e.current
@@ -504,6 +529,7 @@ export function useCdEngine(host: Host, audio: RefObject<HTMLAudioElement | null
     a.addEventListener('waiting', onWaiting)
     a.addEventListener('error', onError)
     a.addEventListener('canplay', onCanPlay)
+    window.addEventListener('pagehide', onLeave)
     return () => {
       a.removeEventListener('timeupdate', onTime)
       a.removeEventListener('play', onPlay)
@@ -512,9 +538,42 @@ export function useCdEngine(host: Host, audio: RefObject<HTMLAudioElement | null
       a.removeEventListener('waiting', onWaiting)
       a.removeEventListener('error', onError)
       a.removeEventListener('canplay', onCanPlay)
+      window.removeEventListener('pagehide', onLeave)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [audio, publish, actions])
+
+  // The system's own media keys, a headset's buttons and a lock screen reach whatever is playing
+  // through the media session, not as key presses.
+  const track = now?.track ?? null
+  useEffect(() => {
+    const m = navigator.mediaSession
+    if (!m) return
+    const does: [MediaSessionAction, () => void][] = [
+      ['play', () => { if (audio.current?.paused) actions.toggle() }],
+      ['pause', () => { if (!audio.current?.paused) actions.toggle() }],
+      ['stop', actions.stop],
+      ['previoustrack', actions.prev],
+      ['nexttrack', actions.next],
+      ['seekbackward', () => actions.nudge(-10)],
+      ['seekforward', () => actions.nudge(10)],
+    ]
+    const set = (on: boolean) => {
+      for (const [name, f] of does) {
+        try { m.setActionHandler(name, on ? f : null) } catch { /* this browser hasn't that one */ }
+      }
+    }
+    set(!!now)
+    return () => set(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!now, actions, audio])
+  useEffect(() => {
+    const m = navigator.mediaSession
+    if (!m || typeof MediaMetadata === 'undefined') return
+    m.metadata = now && track ? new MediaMetadata({ title: track.title, artist: track.artist || now.disc.artist, album: now.disc.title }) : null
+    m.playbackState = !now || now.stopped ? 'none' : playing ? 'playing' : 'paused'
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now?.disc, track?.number, track?.title, now?.stopped, playing])
 
   return { now, actions, playing, error }
 }
