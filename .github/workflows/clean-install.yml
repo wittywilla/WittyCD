@@ -46,7 +46,7 @@ jobs:
       - name: Build the web part
         run: npm ci --ignore-scripts --no-audit --no-fund && npm run build
       # Packs this system's platform as a release does, without a key.
-      - uses: wittywilla/WittyMediaSDK@7941de8bd058140ad179b49237d2faf63f1659a2
+      - uses: wittywilla/WittyMediaSDK@8a25ef5127c31ab51620dca1ccc5d02b42d480af
         with:
           strict: "true"
           pack: "true"
