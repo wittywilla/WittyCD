@@ -31,10 +31,14 @@ fn extension(path: &str) -> String {
     name.rfind('.').map_or(String::new(), |i| name[i..].to_string())
 }
 
-/// Whether a scan of this kind of library is one for audio CDs.
+/// The kinds of library a scan of which looks for audio CDs, as `witty.json` lists them. A CD image among films is
+/// music too: one nobody claims the server names itself, and then it plays as a song instead of in the CD player.
+pub const LIBRARY_KINDS: &[&str] = &["music", "discs", "movies", "shows", "anime", "videos"];
+
+/// Whether a file of this library is one to look at.
 pub fn wanted(i: &Identify) -> bool {
     let name = Path::new(&i.path).file_name().and_then(|n| n.to_str()).unwrap_or_default();
-    matches!(i.kind.as_str(), "music" | "discs" | "") && !name.starts_with("._") && is_image(&i.path)
+    (i.kind.is_empty() || LIBRARY_KINDS.contains(&i.kind.as_str())) && !name.starts_with("._") && is_image(&i.path)
 }
 
 /// Whether a file is an audio CD, judged by what it holds (LIB-022). `src` reads the library's

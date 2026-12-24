@@ -7,6 +7,7 @@ What changed in WittyCD, newest first. What changed before it had a repository o
 
 ### What's new
 
+- **Fixed: a CD image in a films, series or videos library** opened in the music player, which couldn't load it. The CD player takes it now; scan the library again for one already there.
 - **Fixed: "Check this disc" on a CD's page** was missing; it now runs and says what it found.
 - **Fixed: the CD player asked for a picture of a disc that has none.** It now shows its own placeholder.
 - On WittyDisc 6f168e2: the disc engine's errors are standard Rust errors (a kind, and the cause behind each), and ISO data tracks read Joliet and Rock Ridge names.
