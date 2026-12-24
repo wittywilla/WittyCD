@@ -139,6 +139,13 @@
         }
       ],
       "module": "wittycd"
+    },
+    {
+      "op": "wittycd:check",
+      "label": "Check this disc",
+      "description": "Audio CDs: an administrator has every audio sector of a disc (item) read.",
+      "call": "checkCd",
+      "module": "wittycd"
     }
   ]
 }

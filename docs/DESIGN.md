@@ -42,7 +42,7 @@ The module is built on the SDK at `e48d1cde`: `witty` in `Cargo.toml` and the ac
 - **History** (`history.read`, `history.write`, both optional): the place a person left a disc, in seconds into the whole-disc stream, which is what the app's own player counts in too.
 - **`Item` doesn't say which module claimed it**, so `cd_item` still tells a disc by its files' endings.
 
-**Decision:** `cdStream` is `/cds/{item}/stream`, while every other route takes `{id}`. The host fills a player's stream route only through a parameter named `item` (module-sdk, and EXTENSION-POINTS.md under Players). `witty check` will refuse a stream route without one (WM1020).
+**Decision:** `cdStream` is `/cds/{item}/stream`, while the other routes take `{id}` (`checkCd` takes `{item}` too: the server fills an action's path from the item pressed). The host fills a player's stream route only through a parameter named `item` (module-sdk, and EXTENSION-POINTS.md under Players). `witty check` will refuse a stream route without one (WM1020).
 
 ## Hidden audio, and other people's copies
 
