@@ -6,7 +6,7 @@
 
 use crate::{
     routes::{self, State},
-    scan::EXTENSIONS,
+    scan::{EXTENSIONS, LIBRARY_KINDS},
 };
 use axum::{body::Body, http::Request};
 use serde_json::Value;
@@ -73,6 +73,7 @@ fn integration_file() {
 fn manifest_names_what_the_program_uses() {
     let m = json("witty.json");
     assert_eq!(strings(&m["extends"]["scan"]["extensions"]), EXTENSIONS, "the scan sends the files the program takes");
+    assert_eq!(strings(&m["extends"]["scan"]["libraryKinds"]), LIBRARY_KINDS, "the program looks in the libraries the scan sends");
     assert!(m["extends"]["scan"]["identify"].as_bool().unwrap() && m["extends"]["scan"]["describe"].as_bool().unwrap());
     let net = m["permissions"].as_array().unwrap().iter().find(|p| p["capability"] == "network").expect("the network permission");
     assert_eq!(strings(&net["hosts"]), HOSTS, "the lookups reach exactly the hosts the permission lists");

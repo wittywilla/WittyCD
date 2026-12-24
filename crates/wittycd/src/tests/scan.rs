@@ -207,11 +207,12 @@ fn a_file_that_cant_be_read_is_not_claimed() {
 }
 
 #[test]
-fn only_music_and_disc_libraries_and_disc_files_are_looked_at() {
+fn only_libraries_that_hold_discs_and_disc_files_are_looked_at() {
     let files = [("a.cue", cue("a.bin", &[("AUDIO", 0)])), ("a.bin", tone(0, 300)), ("._a.cue", vec![0; 10]), ("a.txt", vec![0; 10])];
     assert!(scan("", "a.cue", &files).0.claim);
     assert!(scan("discs", "a.cue", &files).0.claim);
-    let (got, read) = scan("movies", "a.cue", &files);
+    assert!(scan("movies", "a.cue", &files).0.claim);
+    let (got, read) = scan("photos", "a.cue", &files);
     assert!(!got.claim && read == 0, "another kind of library");
     assert!(!claims("._a.cue", &files), "a resource fork isn't a disc");
     assert!(!claims("a.txt", &files));
