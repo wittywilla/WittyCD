@@ -445,14 +445,14 @@
         "x-witty-media": true
       }
     },
-    "/cds/{id}/check": {
+    "/cds/{item}/check": {
       "post": {
         "operationId": "checkCd",
         "summary": "Check this disc: read every audio sector and say what is wrong with it. When an administrator has turned that on, its tracks are compared with other people's copies too.",
         "x-witty-auth": "admin",
         "parameters": [
           {
-            "name": "id",
+            "name": "item",
             "in": "path",
             "required": true,
             "description": "The disc's item.",
@@ -1016,6 +1016,13 @@
           "report"
         ],
         "properties": {
+          "message": {
+            "type": "string",
+            "description": "The summary, for the page that pressed Check this disc."
+          },
+          "tone": {
+            "enum": ["success", "warning"]
+          },
           "label": {
             "type": "string"
           },

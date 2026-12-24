@@ -1115,7 +1115,7 @@ pub fn compared(r: &Result<Verdict, String>) -> Vec<Diag> {
     }
 }
 
-/// POST /cds/{id}/check: "Check this disc", for an administrator. Reads every audio sector, and
+/// POST /cds/{item}/check: "Check this disc", for an administrator. Reads every audio sector, and
 /// compares the tracks with other people's copies when `compareCopies` is on.
 pub async fn do_check<S: Server>(s: &S, st: &Arc<State>, id: &str) -> Result<Value, Problem> {
     admin(s)?;
@@ -1129,7 +1129,10 @@ pub async fn do_check<S: Server>(s: &S, st: &Arc<State>, id: &str) -> Result<Val
     })
     .await?;
     diag.extend(copies.iter().flat_map(compared));
-    let mut out = json!({ "label": "Audio CD", "ok": r.worst != Severity::Problem, "summary": r.summary, "findings": diag, "report": r });
+    let ok = r.worst != Severity::Problem;
+    // `message` and `tone` are what a page shows after its "Check this disc".
+    let tone = if ok { "success" } else { "warning" };
+    let mut out = json!({ "label": "Audio CD", "ok": ok, "summary": r.summary, "message": r.summary, "tone": tone, "findings": diag, "report": r });
     if let Some(Ok(v)) = copies {
         out["copies"] = json!(v);
     }
@@ -1236,7 +1239,7 @@ pub fn router(state: Arc<State>) -> Router {
             }),
         )
         .route(
-            "/cds/{id}/check",
+            "/cds/{item}/check",
             post(|cx: Cx, St(st): S, Path(id): Path<String>| async move { do_check(&CxServer(&cx), &st, &id).await.map(Json) }),
         )
         .route(

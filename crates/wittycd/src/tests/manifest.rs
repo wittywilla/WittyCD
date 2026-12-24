@@ -147,9 +147,10 @@ fn sdui_file_is_current() {
     assert_eq!(src["type"], format!("{}.{}", routes::MODULE, routes::SOURCE));
     assert_eq!(src["params"][0]["name"], "item");
     assert_eq!(src["paged"], true);
-    // Its command is the one the rows run: the module's own command, which answers with a refresh.
+    // The rows run the module's own command, which answers with a refresh; "Check this disc" is a route.
     let cmds = ui["commands"].as_array().unwrap();
-    assert_eq!(cmds.len(), 1);
+    assert_eq!(cmds.len(), 2);
+    assert_eq!(cmds[1]["call"], "checkCd", "the item action's call has a command");
     assert_eq!(cmds[0]["op"], routes::IDENTIFY_OP);
     assert_eq!(cmds[0]["params"][0]["name"], "release", "the rows' parameter");
     assert!(cmds[0].get("call").is_none() && cmds[0].get("body").is_none(), "a module command, not a route: {}", cmds[0]);
