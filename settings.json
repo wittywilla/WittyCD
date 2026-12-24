@@ -19,8 +19,20 @@
       "type": "string",
       "title": "Sound quality",
       "description": "Automatic is lossless, and compressed when the connection struggles. Always compressed saves data, where the server can make it.",
-      "enum": ["auto", "lossless", "compressed"],
-      "x-witty-enum-labels": { "auto": "Automatic", "lossless": "Always lossless", "compressed": "Always compressed" },
+      "oneOf": [
+        {
+          "const": "auto",
+          "title": "Automatic"
+        },
+        {
+          "const": "lossless",
+          "title": "Always lossless"
+        },
+        {
+          "const": "compressed",
+          "title": "Always compressed"
+        }
+      ],
       "default": "auto",
       "x-witty-scope": "person"
     },
