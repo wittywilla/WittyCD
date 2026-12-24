@@ -8,6 +8,7 @@ What changed in WittyCD, newest first. What changed before it had a repository o
 ### What's new
 
 - **Fixed: "Check this disc" on a CD's page** was missing; it now runs and says what it found.
+- **Fixed: the CD player asked for a picture of a disc that has none.** It now shows its own placeholder.
 - On WittyDisc 6f168e2: the disc engine's errors are standard Rust errors (a kind, and the cause behind each), and ISO data tracks read Joliet and Rock Ridge names.
 - **A scan finds each disc's album by itself**, by its table of contents alone, unless an administrator turns "Find each disc's album online" off. A disc that could be several albums keeps its own names until somebody chooses, and names already found or chosen are never replaced. A server with no internet asks once, not for every disc.
 - **Discs open on the new server**, which keeps its own kind for an item a module claims.
