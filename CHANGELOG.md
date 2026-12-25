@@ -3,6 +3,10 @@
 What changed in WittyCD, newest first. What changed before it had a repository of its own is in the
 [WittyMediaServer changelog](https://github.com/wittywilla/WittyMediaServer/blob/master/CHANGELOG.md).
 
+## Unreleased
+
+- On Windows, a cover picture beside a disc is found again.
+
 ## 0.5.0
 
 ### What's new
