@@ -1132,7 +1132,8 @@ pub async fn do_check<S: Server>(s: &S, st: &Arc<State>, id: &str) -> Result<Val
     let ok = r.worst != Severity::Problem;
     // `message` and `tone` are what a page shows after its "Check this disc".
     let tone = if ok { "success" } else { "warning" };
-    let mut out = json!({ "label": "Audio CD", "ok": ok, "summary": r.summary, "message": r.summary, "tone": tone, "findings": diag, "report": r });
+    let mut out =
+        json!({ "label": "Audio CD", "ok": ok, "summary": r.summary, "message": r.summary, "tone": tone, "findings": diag, "report": r });
     if let Some(Ok(v)) = copies {
         out["copies"] = json!(v);
     }
