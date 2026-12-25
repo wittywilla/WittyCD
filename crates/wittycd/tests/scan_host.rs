@@ -48,7 +48,8 @@ fn module_dir() -> tempfile::TempDir {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(dir.path().join("docs")).unwrap();
-    for f in ["witty.json", "api.json", "settings.json", "screens.json", "docs/description.md"] {
+    std::fs::create_dir_all(dir.path().join("licenses")).unwrap();
+    for f in ["witty.json", "api.json", "settings.json", "screens.json", "docs/description.md", "icon.svg", "licenses/react.txt"] {
         std::fs::copy(root.join(f), dir.path().join(f)).unwrap();
     }
     let view = dir.path().join("web/built/player");
@@ -91,9 +92,11 @@ async fn a_sheetless_image_is_read_through_the_host_to_tell_an_audio_cd() {
     assert_eq!((found[0].title.as_deref(), found[0].kind.as_deref()), (Some("Album"), Some("cd")));
     assert_eq!(found[4].files, ["Band/Band - Album.bin"], "the sheet lists its image");
 
-    // In another kind of library nothing is read or claimed.
+    // A CD image kept with films is a CD too; in a kind of library that isn't listed nothing is claimed.
     let movies = h.scan_identify("2", "movies", &[("film.iso", &audio)]).await.unwrap();
-    assert!(!movies[0].claim);
+    assert!(movies[0].claim);
+    let photos = h.scan_identify("2", "photos", &[("film.iso", &audio)]).await.unwrap();
+    assert!(!photos[0].claim);
     h.stop().await;
 }
 
@@ -112,7 +115,10 @@ async fn a_sheet_and_its_image_are_one_disc_that_plays() {
             .to_vec();
     let item = vec![("Band/Band - Album.cue".to_owned(), sheet.clone()), ("Band/album.bin".to_owned(), audio.clone())];
     // An id of its own: item_files gives a made-up item that is there only new files.
-    let o = Options::new(dir.path(), c.manifest.unwrap(), c.routes, commands).item_files("cd-album", "1", "cd", "Album", item);
+    let o = Options::new(dir.path(), c.manifest.unwrap(), c.routes, commands)
+        .item_files("cd-album", "1", "cd", "Album", item)
+        // As an item the scan claimed is kept: with the module, and its word for it.
+        .identified_as("cd-album", "cd");
     let h = WittyHost::start(o).unwrap();
 
     h.scan_folder_file("1", "Band/album.bin", &audio);

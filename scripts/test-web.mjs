@@ -99,7 +99,7 @@ test('the settings the page reads are the ones settings.json declares, each for 
     assert.equal(settings.properties[k]['x-witty-scope'], 'person', k)
     assert.match(text, new RegExp(`\\b${k}\\b`), `${k} is read`)
   }
-  assert.deepEqual(settings.properties.quality.enum, ['auto', 'lossless', 'compressed'])
+  assert.deepEqual(settings.properties.quality.oneOf.map((c) => c.const), ['auto', 'lossless', 'compressed'])
 })
 
 test('every control, key and label of the old CD player is on the page (CD-036 to CD-054)', () => {
