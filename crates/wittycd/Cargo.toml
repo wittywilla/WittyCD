@@ -17,16 +17,16 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 tokio-stream = { version = "0.1", default-features = false }
-witty = { git = "https://github.com/wittywilla/WittyMediaSDK", rev = "ec8585ccdffbce67aeac8ae94be0158cf1344530" }
-witty-disc-check = { git = "https://github.com/wittywilla/WittyDisc", rev = "6ced367f560beb313a333ccd0a765e4cb4442f2e", features = ["cd", "module"] }
+witty = { git = "https://github.com/wittywilla/WittyMediaSDK", rev = "f695ef46740f680a12629edc64d221cfd561eb1f" }
+witty-disc-check = { git = "https://github.com/wittywilla/WittyDisc", rev = "e390d195baabb8dea47438b6ccc711daa541a222", features = ["cd", "module"] }
 witty-disc-image = { workspace = true, features = ["audio"] }
 wittycd-lookup = { workspace = true }
 
 [dev-dependencies]
 tempfile = "3"
 # The SDK's host, to run the module as a server does in tests.
-witty-host = { git = "https://github.com/wittywilla/WittyMediaSDK", rev = "ec8585ccdffbce67aeac8ae94be0158cf1344530" }
-witty-manifest = { git = "https://github.com/wittywilla/WittyMediaSDK", rev = "ec8585ccdffbce67aeac8ae94be0158cf1344530" }
+witty-host = { git = "https://github.com/wittywilla/WittyMediaSDK", rev = "f695ef46740f680a12629edc64d221cfd561eb1f" }
+witty-manifest = { git = "https://github.com/wittywilla/WittyMediaSDK", rev = "f695ef46740f680a12629edc64d221cfd561eb1f" }
 wittycd-lookup = { workspace = true, features = ["stand-in"] }
 tower = { version = "0.5", features = ["util"] }
 

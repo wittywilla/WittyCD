@@ -11,7 +11,7 @@ repository = "https://github.com/wittywilla/WittyCD"
 publish = false
 
 [workspace.dependencies]
-witty-disc-image = { git = "https://github.com/wittywilla/WittyDisc", rev = "6ced367f560beb313a333ccd0a765e4cb4442f2e" }
+witty-disc-image = { git = "https://github.com/wittywilla/WittyDisc", rev = "e390d195baabb8dea47438b6ccc711daa541a222" }
 wittycd-lookup = { path = "crates/wittycd-lookup" }
 
 [workspace.lints.rust]
